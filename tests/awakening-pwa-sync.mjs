@@ -26,7 +26,7 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.CH
 try{
  const ctx=await browser.newContext({timezoneId:'Europe/Moscow',viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'allow'});
  await ctx.route('https://**/*',r=>r.abort());
- await ctx.addInitScript(({owner,token})=>{window.__AWAKENING_SYNC_FIXTURE__={synthetic:true,owner,token};localStorage.setItem('plan.store.v1','original-sentinel');localStorage.setItem('vkach.personal.store.v1','personal-sentinel');},{owner,token});
+ await ctx.addInitScript(({owner,token})=>{window.__AWAKENING_SYNC_FIXTURE__={synthetic:true,owner,token};localStorage.setItem('plan.awakening-lab.awakening.v1',JSON.stringify({version:1,step:0,status:'skipped'}));localStorage.setItem('plan.store.v1','original-sentinel');localStorage.setItem('vkach.personal.store.v1','personal-sentinel');},{owner,token});
  const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(String(e)));
  const ready=async p=>{await p.waitForFunction(()=>window.VkachAwakeningLab?.state()&&window.VkachAwakeningSyncLab&&window.__citadelShell);await p.waitForFunction(()=>document.querySelector('#citadel-live-rank').textContent!=='РАНГ …');};
  const docs=async p=>p.evaluate(async()=>{const d=await PlanAwakeningLabDB.read();d['cfg/new-awakening']=d['cfg/new-awakening-lab'];delete d['cfg/new-awakening-lab'];return d;});
@@ -61,7 +61,7 @@ try{
  const fresh=await R.propose(acknowledged,archive,{confirmed:true,newEpoch:next.epoch,initialDocs:{'cfg/new-awakening':{d:next,u:Date.now()}}});
  await store.transact(owner,v=>({control:{epoch:fresh.epoch},active:fresh,archives:{...v.archives,[epoch]:wireHead(acknowledged)}}));
  await page.evaluate(()=>VkachAwakeningLab.event('ritual',{key:'wash',done:true}));const localBefore=await docs(page);
- assert.equal(await run(page),'conflict');assert.equal((await status(page)).conflict,'generation');assert.deepEqual(await docs(page),localBefore);
+ assert.equal(await run(page),'conflict');assert.equal((await status(page)).conflict,'generation');const stable=d=>Object.fromEntries(Object.entries(d).filter(([k])=>!k.startsWith('world-history/')));assert.deepEqual(stable(await docs(page)),stable(localBefore)); // autonomous visual frame may update after a ritual
  assert.equal((await store.read(owner)).active.epoch,fresh.epoch);assert.deepEqual(readHead(owner,(await store.read(owner)).archives[epoch]),await R.verify(archive));
  assert.deepEqual(await page.evaluate(()=>[localStorage.getItem('plan.store.v1'),localStorage.getItem('vkach.personal.store.v1')]),['original-sentinel','personal-sentinel']);
  assert.deepEqual(errors,[]);console.log('PASS PWA synthetic sync: initial pairing, actual offline diary and reload, durable outbox, lost ACK, two-tab lock, uncached HTTP, stale generation and untouched storage sentinels');

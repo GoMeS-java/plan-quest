@@ -8,7 +8,7 @@ root=Path(__file__).resolve().parents[1]; out=root/'awakening-lab'; src=root/'sr
 subprocess.run([sys.executable,'build.py','--test'],cwd=root,check=True,stdout=subprocess.DEVNULL)
 if out.exists(): shutil.rmtree(out)
 shutil.copytree(root/'android-test',out)
-for name in ['new-awakening.js','new-awakening-reset.js','new-awakening-start.js','new-awakening-start-lab.js','new-awakening-lab.js']:
+for name in ['new-awakening.js','new-awakening-reset.js','new-awakening-start.js','new-awakening-start-lab.js','new-awakening-world.js','new-awakening-lab.js']:
     shutil.copy(src/name,out/name)
 shutil.copy(src/'new-awakening-sync-lab.mjs',out/'new-awakening-sync-lab.mjs')
 shutil.copy(root/'cloud/awakening-candidate/sync-client.mjs',out/'awakening-sync-client.mjs')
@@ -17,10 +17,10 @@ def patch(old,new):
     global g
     if g.count(old)!=1: raise RuntimeError(f'Expected exactly one patch anchor: {old[:120]} ({g.count(old)})')
     g=g.replace(old,new,1)
-patch('<script src="localdb.js"></script>','<script src="localdb.js"></script><script src="new-awakening.js"></script><script src="new-awakening-reset.js"></script><script src="new-awakening-start.js"></script><script src="new-awakening-start-lab.js"></script><script src="new-awakening-lab.js"></script><script type="module" src="new-awakening-sync-lab.mjs"></script>')
+patch('<script src="localdb.js"></script>','<script src="localdb.js"></script><script src="new-awakening.js"></script><script src="new-awakening-reset.js"></script><script src="new-awakening-start.js"></script><script src="new-awakening-start-lab.js"></script><script src="new-awakening-world.js"></script><script src="new-awakening-lab.js"></script><script type="module" src="new-awakening-sync-lab.mjs"></script>')
 patch("  function activeIdx(k) {", "  function activeIdx(k) { return []; /* laboratory disables legacy daily rules */ }\n  function oldActiveIdx(k) {")
 patch('  function trialOf(k) {','  function trialOf(k) { return null; }\n  function oldTrialOf(k) {')
-patch('    lastGI = GI;\n    Object.keys(GI.pts)', '    lastGI = GI;\n    if(window.VkachAwakeningLab)return VkachAwakeningLab.economy();\n    Object.keys(GI.pts)')
+patch('  function pointsInfo() {','  function pointsInfo() { if(window.VkachAwakeningLab){lastGI=VkachAwakeningWorld.presentation(VkachAwakeningLab.state(),dkey(new Date()));return VkachAwakeningLab.economy();}')
 for fn,tab in [('renderToday','today'),('renderWeek','week'),('renderGoals','goals'),('renderShop','shop')]:
     refresh='VkachAwakeningLab.updateFood(food.summary(dkey(new Date())));' if tab=='today' else ''
     patch(f'  function {fn}() {{', f"  function {fn}() {{ if(window.VkachAwakeningLab){{{refresh}VkachAwakeningLab.render('{tab}');return;}}")
@@ -95,9 +95,36 @@ g=g.replace('ТЕСТОВАЯ ВЕРСИЯ · Отдельные сохране�
 # Guard before all app scripts. If mistakenly opened remotely, replace document
 # immediately. The local adapter and database also check configuration/origin.
 patch('<script src="config.js"></script>', '<script>if(!["localhost","127.0.0.1"].includes(location.hostname)){document.open();document.write("<!doctype html><title>Local test only</title><p>Local test only</p>");document.close();throw Error("Local test only");}</script><script src="config.js"></script>')
+# Connect all active presentation/entry points to the new profile.
+patch('  function forgeOpen(fromShortcut){','  function forgeOpen(fromShortcut){ if(window.VkachAwakeningLab){VkachAwakeningLab.openForge();return;}')
+patch('  function forgeSave(toggle){','  function forgeSave(toggle){ if(window.VkachAwakeningLab)return;')
+patch('  function forgeAwardsSync(){','  function forgeAwardsSync(){ if(window.VkachAwakeningLab)return;')
+patch('  function weeklySummary() {','  function weeklySummary() { if(window.VkachAwakeningLab)return;')
+patch('  function trialAdd(k, key, d) {','  function trialAdd(k, key, d) { if(window.VkachAwakeningLab)return;')
+patch('  function renderGlobal() {','  function renderGlobal() { if(window.VkachAwakeningLab)return;')
+patch("    $('profile-essence').textContent=String(abyssBalance(S.abyss));","    $('profile-essence').textContent=String(p.earned||0);")
+patch('<small>Эссенция</small><b id="profile-essence">','<small>Всего заработано</small><b id="profile-essence">')
+patch("    $('profile-days').textContent=String(days);","    if(window.VkachAwakeningLab){var facts=VkachAwakeningWorld.facts(VkachAwakeningLab.state(),dkey(new Date()));days=facts.active.length;checks=facts.checks;} $('profile-days').textContent=String(days);")
+patch("    var week=$('profile-week'),today=dkey(new Date()),total=0;clear(week);","    var week=$('profile-week'),today=dkey(new Date()),total=0;clear(week);")
+patch("      var day=el('div','profile-day'+(key===today?' is-today':'')),label=", "      if(window.VkachAwakeningLab){var aw=VkachAwakeningLab.state()?.days[key];record={steps:aw?.steps};done=Object.values(aw?.rituals||{}).filter(Boolean).length+Number(!!aw?.meditationSeconds)+Number(!!Object.keys(aw?.workouts||{}).length)+Number(!!aw?.steps);active=Array(done).fill(0);total+=done;} var day=el('div','profile-day'+(key===today?' is-today':'')),label=")
+patch("var signature=JSON.stringify([lastGI.ach,S.fate]);if(fateBusy||signature===fateSignature)return;fateBusy=true;","var evidence=VkachAwakeningLab.fateEvidence();var signature=JSON.stringify([evidence,S.fate]);if(fateBusy||signature===fateSignature)return;fateBusy=true;")
+patch("var achievements=Object.assign({},lastGI.ach);","var achievements=evidence;")
+g=g.replace("JSON.stringify([lastGI.ach,S.fate])!==signature","JSON.stringify([VkachAwakeningLab.fateEvidence(),S.fate])!==signature")
+patch("return JSON.stringify([dkey(new Date()),S.days,S.spont,Object.keys(S.legends&&S.legends.unlocked||{})]);","return JSON.stringify([dkey(new Date()),VkachAwakeningLab.worldFacts(),Object.keys(S.legends&&S.legends.unlocked||{})]);")
+patch("return JSON.stringify([dkey(new Date()),keys.sort().map(function(k){return [k,records[k].d];})]);","return JSON.stringify([dkey(new Date()),VkachAwakeningLab.worldFacts(),keys.sort().map(function(k){return [k,records[k].d];})]);")
+patch("    var rooms=citadelRooms.filter(function(id){return citadelRoomOpen(id);}).map(function(id){","    if(window.VkachAwakeningLab){quests=VkachAwakeningLab.searchRows().filter(x=>x.tab!=='goals').map(x=>section(x.tab,x.label,'Задание'));goals=VkachAwakeningLab.searchRows().filter(x=>x.tab==='goals').map(x=>section('goals',x.label,'Цель'));} var rooms=citadelRooms.filter(function(id){return citadelRoomOpen(id);}).map(function(id){")
+g=g.replace("done+' / '+active.length),bar=el('i','profile-day-bar')","String(done)),bar=el('i','profile-day-bar')").replace("key+': задания '+done+' из '+active.length+', шаги '","key+': отметки '+done+', шаги '").replace("key+' · '+done+' / '+active.length+' заданий · '","key+' · '+done+' отметок · '")
+g=g.replace("label:'ПРОВЕРИТЬ ИСПЫТАНИЕ',tab:'today',focus:'trialbox'","label:'ПЛАН НА СЕГОДНЯ',tab:'today'").replace("label:'К ВОСПОМИНАНИЯМ'","label:'К КАЗНЕ'")
+g=g.replace("smoking:smoking?'Сигареты '+smoking.count+'/'+smoking.limit:'Сигареты —',","smoking:'',")
+g=g.replace('Эссенцией Бездны. Осколки судьбы остаются для «Воспоминаний».','Осколками судьбы.').replace('Эссенцию Бездны; ядра души остаются для Воспоминаний.','Осколки судьбы.').replace('общего запаса ядер души','общего запаса осколков судьбы').replace('Казна хранит Эссенцию Бездны','Казна хранит Осколки судьбы')
+g=g.replace("' Осколки судьбы — для «Воспоминаний». Для обустройства: '+abyssBalance(S.abyss)+' Эссенции Бездны.'","' Осколки используются только для игровых улучшений.'")
+g=g.replace("'Свободно ядер души: '","'Доступно осколков: '").replace("' эссенций. Осмотр ничего не списывает.'","' осколков. Осмотр ничего не списывает.'").replace("свободно ядер души: ","доступно осколков: ")
+
+g=g.replace('plan.android-test.','plan.awakening-lab.')
 page.write_text(g)
 conf=out/'config.js';conf.write_text(conf.read_text()+'\nwindow.PLAN_CONFIG.awakeningLab=true;\n')
 db=out/'localdb.js';s=db.read_text().replace("var PREFIX = CFG.testMode ? 'plan.android-test.' : 'plan.';","if(!CFG.awakeningLab||!CFG.testMode||CFG.cloudEnabled!==false||CFG.clientId||!['localhost','127.0.0.1'].includes(location.hostname))return;\n  var PREFIX = 'plan.awakening-lab.';");s=s.replace('  window.PlanSync = {', '  window.PlanAwakeningLabDB = Object.freeze({read:function(){if(!navigator.locks||upgradeBlocked||loadConflict())return Promise.reject(storageError());return exclusive(persistedDocs);}});\n  window.PlanSync = {')
+s=s.replace('  function applyImport(incoming, restore, expected) {','  function applyImport(incoming, restore, expected) { return Promise.reject(new Error(\'В лаборатории импорт в активный профиль отключён. Используй репетицию нового старта.\')); }\n  function oldApplyImport(incoming, restore, expected) {')
 db.write_text(s)
 m=out/'manifest.json';manifest=json.loads(m.read_text());manifest.update(name='Вкач · Лаборатория',short_name='Вкач LAB',id='./awakening-lab');m.write_text(json.dumps(manifest,ensure_ascii=False))
 # Quick estimate import is a draft in the same food editor, never a new ledger.
@@ -128,5 +155,39 @@ room_ui=out/'room-workspace.js';room_code=room_ui.read_text()
 room_code=room_code.replace(", ['smoking', 'Разрыв оков', 'сиг.']", "")
 room_code=room_code.replace("heading.append(node('strong',item.label),node('p','Серия: ' + item.streak + ' дн.','hint'));","heading.append(node('strong',item.label));")
 room_ui.write_text(room_code)
-sw=out/'sw.js';s=sw.read_text().replace("'plan-shell-'","'plan-awakening-lab-shell-'");s=s.replace('var SHELL = [','var SHELL = ["new-awakening.js", "new-awakening-reset.js", "new-awakening-start.js", "new-awakening-start-lab.js", "new-awakening-lab.js", "new-awakening-sync-lab.mjs", "awakening-sync-client.mjs", ');s=s.replace("  var url = new URL(req.url);","  var url = new URL(req.url);\n  if(url.origin===location.origin && url.pathname==='/profile')return;");digest=hashlib.sha256((g+''.join((out/n).read_text() for n in ['new-awakening.js','new-awakening-reset.js','new-awakening-start.js','new-awakening-start-lab.js','new-awakening-lab.js','new-awakening-sync-lab.mjs','awakening-sync-client.mjs','config.js','localdb.js','food-ui.js','room-workspace.js'])).encode()).hexdigest()[:10];s=re.sub(r"var VERSION = '[^']+';",f"var VERSION = '{digest}';",s,count=1);sw.write_text(s)
+# Keep laboratory onboarding and weather preferences scoped to the lab, not Android test.
+guide=out/'awakening.js';r=guide.read_text().replace('plan.android-test.','plan.awakening-lab.')
+r=r.replace("['today', 'Испытания Заклятия', '#trialbox .trial, #d-today', 'Если Заклятие назначило Испытание, оно появится над делами дня с таймером и действующими правилами. Если сейчас там тихо — продолжай свой путь. Обучение не назначает и не выполняет Испытания.']","['today', 'Хранитель Равновесия', '#today .na-panel', 'Ритм можно облегчить. Новые нагрузки открываются только по готовности; пропуски не отнимают прогресс.']")
+r=r.replace('Восстановление заменяет записи — проверяй копию на отдельном тестовом профиле.','В лаборатории восстановление проверяется только на отдельной искусственной истории.')
+guide.write_text(r)
+weather=out/'citadel-weather.js';weather.write_text(weather.read_text().replace('plan.android-test.','plan.awakening-lab.'))
+# Adapt only the generated world modules; preserve IDs, artwork and reveal machinery.
+realm=out/'realm-achievements.js';r=realm.read_text()
+r=r.replace("r.currency==='abyss'","r.currency==='shards'")
+r=r.replace("test:s=>s.activeRun>=7","test:s=>s.active>=7").replace('Семь огней подряд','Семь огней').replace('Из ежедневных дел сложилась непрерывная цепочка.','Разные дни сохранили след привычек.')
+r=r.replace("s.calorieDays>=14&&s.foodDays>=7","s.reviewWeeks>=3&&s.foodDays>=7").replace('Ты придерживался своей нормы и вёл записи питания.','Ты возвращался к обзору самочувствия и питания.')
+r=r.replace("s.weightWeeks>=4&&s.weightChange>=1","s.weightWeeks>=4").replace('Журнал измерений сохранил изменение за несколько недель.','Журнал измерений сохранил несколько недель наблюдений.')
+r=r.replace("test:s=>s.chains","test:s=>s.returned").replace('«Разрыв Оков» сохранил твою длительную серию.','Ты добровольно вернулся к привычкам после перерыва.')
+r=r.replace('Отметки занятий английским в разные дни','Чтение и медитация в разные дни')
+assert r.count('  return s;\n }')==1
+r=r.replace('  return s;\n }',"  return root.VkachAwakeningWorld.mysteries(tx.get('cfg/new-awakening-lab'),today,s,since);\n }")
+assert r.count('return s;\n }')==1 # facts return is at end of line
+r=r.replace('return s;\n }',"return root.VkachAwakeningWorld.realm(tx.get('cfg/new-awakening-lab'),today,s);\n }")
+realm.write_text(r)
+leg=out/'legends.js';r=leg.read_text()
+r=r.replace('s.care>=83&&s.home>=31&&s.english>=47','s.care>=30&&s.training>=8&&s.mind>=14').replace('s.english>=137&&s.recon>=97&&s.cook>=61','s.mind>=45&&s.reviews>=8&&s.active>=60').replace('s.care>=191&&s.english>=173&&s.home>=73&&s.recon>=151','s.care>=90&&s.mind>=60&&s.training>=20&&s.reviews>=12')
+r=r.replace("s=facts(tx.list('days'),today,tx.list('spont'))","s=root.VkachAwakeningWorld.echoes(tx.get('cfg/new-awakening-lab'),today)")
+leg.write_text(r)
+fate=out/'fate.js';r=fate.read_text()
+import ast
+pairs=[
+ ["walk-3","care-3","walk-7","active-7","walk-14","foundation","walk-30","room"],
+ ["training-3","first-breath","training-7","foundation","training-14","strength","training-30","keeper"],
+ ["mind-3","inner-silence","mind-7","open-book","mind-14","first-book","mind-30","reading-month"],
+ ["care-3","first-lines","care-7","foundation","care-14","journal-rhythm","care-30","keeper"],
+ ["review-3","first-breath","review-7","foundation","review-14","return","review-30","keeper"]]
+i=iter(pairs)
+r,n=re.subn(r"parts:\[\[.*?\]\]",lambda m:'parts:'+json.dumps([nextRow[j:j+2] for j in range(0,8,2)] if (nextRow:=next(i)) else []),r,count=5)
+assert n==5;fate.write_text(r)
+sw=out/'sw.js';s=sw.read_text().replace("'plan-shell-'","'plan-awakening-lab-shell-'");s=s.replace('var SHELL = [','var SHELL = ["new-awakening.js", "new-awakening-reset.js", "new-awakening-start.js", "new-awakening-start-lab.js", "new-awakening-world.js", "new-awakening-lab.js", "new-awakening-sync-lab.mjs", "awakening-sync-client.mjs", ');s=s.replace("  var url = new URL(req.url);","  var url = new URL(req.url);\n  if(url.origin===location.origin && url.pathname==='/profile')return;");digest=hashlib.sha256((g+''.join((out/n).read_text() for n in ['new-awakening.js','new-awakening-reset.js','new-awakening-start.js','new-awakening-start-lab.js','new-awakening-world.js','new-awakening-lab.js','new-awakening-sync-lab.mjs','awakening-sync-client.mjs','config.js','localdb.js','food-ui.js','room-workspace.js','realm-achievements.js','legends.js','fate.js','awakening.js','citadel-weather.js'])).encode()).hexdigest()[:10];s=re.sub(r"var VERSION = '[^']+';",f"var VERSION = '{digest}';",s,count=1);sw.write_text(s)
 print('Built test-only awakening-lab; serve only from fresh localhost origin; no docs changes.')
