@@ -43,6 +43,17 @@ patch("else if(id==='chains')citadelNavigate('today','chains-daily');", "else if
 patch('  function renderDiet() {', '  function renderDiet() { if(window.VkachAwakeningLab){VkachAwakeningLab.renderBody(food.summary(dkey(new Date())));return;}')
 patch("if(loaded)abyssSchedule();", "if(loaded&&!window.VkachAwakeningLab)abyssSchedule();")
 patch("var p=pointsInfo();shellStatus.textContent=", "var p=pointsInfo();shellStatus.textContent=") # checked stable anchor
+# Keep the existing transaction editor and use its records for the new savings projection.
+patch('  function renderMoney() {', '  function renderMoney() { if(window.VkachAwakeningLab)VkachAwakeningLab.renderFinance();')
+patch('  function chronicleText(event){', "  function chronicleText(event){ if(event.kind==='awakening')return VkachAwakeningLab.chronicleText(event.entry);")
+patch('    chronicle.showModal();', '''    if(window.VkachAwakeningLab){
+      var framesOnly=chronicleDays.filter(function(day){return day.frame;}).map(function(day){return {date:day.date,frame:day.frame,events:[]};});
+      var byDay=new Map(framesOnly.map(function(day){return [day.date,day];}));
+      VkachAwakeningLab.chronicle().forEach(function(entry){if(!byDay.has(entry.day))byDay.set(entry.day,{date:entry.day,frame:null,events:[]});byDay.get(entry.day).events.push({kind:'awakening',entry:entry});});
+      chronicleDays=Array.from(byDay.values()).sort(function(a,b){return b.date.localeCompare(a.date);});
+      var filter=$('chronicle-filter');if(!filter.querySelector('option[value=awakening]')){var choice=el('option',null,'Новое Пробуждение');choice.value='awakening';filter.appendChild(choice);}filter.value='all';
+    }
+    chronicle.showModal();''')
 # Rename old navigation to the in-game wallet. Old controls remain inert because
 # legacy game listeners still reference their IDs; they cannot be clicked.
 g=g.replace('Воспоминания','Казна').replace('ВОСПОМИНАНИЯ','КАЗНА').replace("['shop','Память']","['shop','Казна']")

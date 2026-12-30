@@ -2,6 +2,7 @@
  * Private profile settings are supplied at runtime, never compiled into a public bundle. */
 (function(root){
   'use strict';
+  const EXERCISES=['chair-squat','wall-pushup','supported-pushup','gentle-core','other'];
   const DAY=86400000, MODES=['normal','light','recovery','return'];
   const RITUALS=Object.freeze({morning:['teeth-am','wash','skin-am'],day:['meditation'],evening:['teeth-pm','skin-pm','shower']});
   const copy=x=>JSON.parse(JSON.stringify(x));
@@ -27,7 +28,7 @@
     integer(stepGoal,0,50000);integer(stepCeiling,stepGoal,50000);
     if(startWeight!==null)number(startWeight,1,1000);if(targetWeight!==null)number(targetWeight,1,1000);
     if(calorieBands!==null){number(calorieBands.low,1,100000);number(calorieBands.high,calorieBands.low,100000);}
-    return {schema:1,epoch,startDay,gymEarliest,stepGoal,stepCeiling,startWeight,targetWeight,calorieBands:copy(calorieBands),mode:'normal',readiness:null,phases:{reading:null,gym:null},days:{},weeks:{},weeklyDefs:{},deferredUntil:{},books:{},journal:{},draft:null,weights:{},goals:{},checks:{},seals:{},earnedDays:{},reminders:{},history:[{kind:'start',day:startDay}],lastIncrease:null,lastActivation:null};
+    return {schema:1,epoch,startDay,gymEarliest,stepGoal,stepCeiling,startWeight,targetWeight,calorieBands:copy(calorieBands),mode:'normal',readiness:null,phases:{reading:null,gym:null},days:{},weeks:{},weeklyDefs:{},deferredUntil:{},books:{},journal:{},draft:null,weights:{},goals:{},checks:{},seals:{},earnedDays:{},reminders:{},growthEvidence:{},recoveryDays:{},workoutDays:[2,5],savingsGoal:null,history:[{kind:'start',day:startDay}],lastIncrease:null,lastActivation:null};
   }
   function active(p,day){if(dayNumber(day)<dayNumber(p.startDay))fail('before awakening');}
   function dayRow(p,d){active(p,d);return p.days[d]??(p.days[d]={rituals:{},steps:null,stepGoal:p.stepGoal,meditationSeconds:0,reading:{},workouts:{}});}
@@ -77,8 +78,16 @@
       case 'workout':{
         const r=dayRow(p,d),key=id(e.id);if(own(r.workouts,key))break;
         if(!['home','gym'].includes(e.kind)||e.kind==='gym'&&(!p.phases.gym||d<p.phases.gym))fail('workout unavailable');
-        r.workouts[key]={type:e.kind,minutes:integer(e.minutes,1,600),notes:str(e.notes||'',1000)};
-        if(e.kind==='gym')seal(p,'strength',d);break;}
+        const exercises=(e.exercises??[]);if(!Array.isArray(exercises)||exercises.length>20)fail('invalid exercise list');
+        const details=exercises.map(x=>{if(!EXERCISES.includes(x.kind))fail('unknown exercise');return {kind:x.kind,sets:integer(x.sets,1,100),reps:x.reps==null?null:integer(x.reps,1,1000)};});
+        if(e.effort!=null&&!['easy','normal','hard'].includes(e.effort))fail('invalid effort');
+        r.workouts[key]={type:e.kind,minutes:integer(e.minutes,1,600),notes:str(e.notes||'',1000),exercises:details,effort:e.effort??null};
+        if(e.effort==='hard'){p.readiness='hard';p.mode='light';p.checks[d]='hard';}
+        if(e.kind==='gym'&&Object.entries(p.days).filter(([day,row])=>day<=d&&Object.values(row.workouts).some(w=>w.type==='gym')).length>=2)seal(p,'strength',d);break;}
+      case 'workout-days':{
+        if(!Array.isArray(e.days)||e.days.length>2||new Set(e.days).size!==e.days.length)fail('invalid schedule');
+        p.workoutDays=e.days.map(x=>integer(x,0,6));break;}
+      case 'savings-goal':p.savingsGoal=e.amount==null?null:number(e.amount,1,1e12);break;
       case 'meditation':{
         // A session receipt replaces, never adds, on duplicate delivery.
         const r=dayRow(p,d),key=id(e.id);r.sessions??={};
@@ -128,7 +137,16 @@
       if(dayNumber(d)-dayNumber(p.startDay)>=14&&priorDays.length>=7)seal(p,'foundation',d);
     }
     if(e.type==='check'&&e.value!=='hard'&&dayNumber(d)-dayNumber(p.startDay)>=14&&priorDays.length>=4)seal(p,'first-breath',d);
-    if(e.type==='mode'&&e.value==='recovery'&&priorDays.length>=4)seal(p,'keeper',d);
+    p.recoveryDays??={};
+    if(e.type==='mode'&&e.value==='recovery')p.recoveryDays[d]=true;
+    if(e.type==='ritual'&&e.done&&priorDays.length>=4&&Object.keys(p.recoveryDays).some(day=>day<d))seal(p,'keeper',d);
+    if(p.phases.reading&&dayNumber(d)-dayNumber(p.phases.reading)>=29&&Object.entries(p.days).filter(([day,row])=>day<=d&&dayNumber(d)-dayNumber(day)<30&&Object.keys(row.reading).length).length>=15)seal(p,'reading-month',d);
+    p.growthEvidence??={};const evidence=p.growthEvidence[d]??(p.growthEvidence[d]={}),r=p.days[d];
+    if(r?.steps>0||Object.keys(r?.workouts||{}).length)evidence.body=true;
+    if(Object.values(r?.rituals||{}).some(Boolean))evidence.will=true;
+    if(r?.meditationSeconds>0||Object.keys(r?.reading||{}).length)evidence.mind=true;
+    if(e.type==='activate'||e.type==='goal'&&e.status==='done'&&state.goals[e.id]?.status!=='done')evidence.path=true;
+    if(e.type==='goal'&&e.status==='done'&&!p.history.some(x=>x.kind==='goal'&&x.key===e.id))p.history.push({kind:'goal',key:e.id,day:d});
     p.earnedDays??={};
     p.earnedDays[d]=Math.max(p.earnedDays[d]||0,rewards(p,d));
     return p;
@@ -150,10 +168,38 @@
     const reading=p.phases.reading&&day>=p.phases.reading&&Object.values(r.reading).reduce((n,x)=>n+x.pages,0)>=10;
     return Math.min(7,hygiene+(r.stepGoal>0&&r.steps!==null&&r.steps>=r.stepGoal?1:0)+(r.meditationSeconds>=300?1:0)+(Object.keys(r.workouts).length?1:0)+(reading?1:0));
   }
-  function plan(p,day){active(p,day);const recovery=p.mode==='recovery';return {morning:RITUALS.morning.slice(),day:recovery?[]:['food-log','steps','meditation'],evening:RITUALS.evening.slice(),optional:['journal'],scheduled:recovery?[]:[...(p.phases.reading&&day>=p.phases.reading?['reading']:[]),...(p.mode==='normal'&&weeklyCount(p,week(day),'home')<2&&[2,5].includes(new Date(dayNumber(day)*DAY).getUTCDay())?['home-workout']:[])],weekly:['workout-review','nutrition-review','wellbeing-review'],mode:p.mode};}
+  function plan(p,day){active(p,day);const recovery=p.mode==='recovery';return {morning:RITUALS.morning.slice(),day:recovery?[]:['food-log','steps','meditation'],evening:RITUALS.evening.slice(),optional:['journal'],scheduled:recovery?[]:[...(p.phases.reading&&day>=p.phases.reading?['reading']:[]),...(p.mode==='normal'&&weeklyCount(p,week(day),'home')<2&&(p.workoutDays??[2,5]).includes(new Date(dayNumber(day)*DAY).getUTCDay())?['home-workout']:[])],weekly:['workout-review','nutrition-review','wellbeing-review'],mode:p.mode};}
+  function financeProjection(p,tx=[],jar=[],items=[],today){
+    const money=x=>typeof x==='number'&&Number.isFinite(x)?x:0;
+    const valid=x=>typeof x.date==='string'&&x.date>=p.startDay&&x.date<=today;
+    const actual=tx.filter(x=>valid(x)&&x.counted!==false&&!x.pending&&x.cat!=='Долг');
+    const balance=jar.filter(valid).reduce((n,x)=>n+money(x.a),0);
+    const income=actual.filter(x=>x.kind==='in').reduce((n,x)=>n+money(x.amt),0);
+    const expense=actual.filter(x=>x.kind==='out').reduce((n,x)=>n+money(x.amt),0);
+    const pending=items.filter(x=>['comm','subs'].includes(x.list)).reduce((n,x)=>n+money(x.amt),0);
+    const net=new Map();for(const x of jar.filter(valid))net.set(x.date,(net.get(x.date)||0)+money(x.a));
+    const dates=[...net].filter(([,amount])=>amount>0).map(([d])=>d);
+    return {balance,income,expense,pending,goal:p.savingsGoal??null,progress:p.savingsGoal?Math.max(0,Math.min(1,balance/p.savingsGoal)):null,days:dates.length,recent:dates.filter(d=>dayNumber(today)-dayNumber(d)<=13).length};
+  }
+  function growth(p,today,purchases=[],finance={days:0,recent:0}){
+    const marks={body:new Set(),will:new Set(),mind:new Set(),path:new Set(),citadel:new Set()};
+    const add=(k,d)=>{if(d>=p.startDay&&d<=today)marks[k].add(d);};
+    for(const [d,flags] of Object.entries(p.growthEvidence||{}))for(const k of Object.keys(marks))if(flags[k])add(k,d);
+    for(const [d,r] of Object.entries(p.days)){if(r.steps>0||Object.keys(r.workouts).length)add('body',d);if(Object.values(r.rituals).some(Boolean))add('will',d);if(r.meditationSeconds||Object.keys(r.reading).length)add('mind',d);}
+    for(const d of Object.values(p.phases).filter(Boolean))add('path',d);
+    for(const x of purchases)if(x.kind==='citadel-room'&&x.currency==='shards'&&x.date)add('citadel',x.date);
+    const result={capital:finance};for(const [k,days] of Object.entries(marks))result[k]={days:days.size,recent:[...days].filter(d=>dayNumber(today)-dayNumber(d)<=13).length};
+    return result;
+  }
+  function chronicle(p,purchases=[]){
+    const events=p.history.map(x=>({day:x.day,kind:x.kind,...(['phase','seal'].includes(x.kind)?{key:x.key}:{})}));
+    for(const d of new Set(journalList(p).map(j=>j.created.localDay)))events.push({day:d,kind:'journal'});
+    for(const x of purchases)if(x.kind==='citadel-room'&&x.currency==='shards'&&x.date)events.push({day:x.date,kind:'room',level:x.level});
+    return events.sort((a,b)=>b.day.localeCompare(a.day));
+  }
   function calorieBand(total,bands){number(total,0,100000);if(!bands)return 'unconfigured';number(bands.low,1,100000);number(bands.high,bands.low,100000);return total===0?'no-data':total<=bands.low?'below-first-boundary':total<=bands.high?'between-boundaries':'above-second-boundary';}
   function weightTrend(p){const rows=Object.entries(p.weights).sort(([a],[b])=>a.localeCompare(b));if(!rows.length&&p.startWeight==null)return null;const latest=rows.at(-1),current=latest?.[1]??p.startWeight,anchor=latest?dayNumber(latest[0]):dayNumber(p.startDay),recent=rows.filter(([d])=>anchor-dayNumber(d)<=6),month=rows.filter(([d])=>anchor-dayNumber(d)<=30);return {current,fromStart:p.startWeight==null?null:current-p.startWeight,monthChange:month.length>1?current-month[0][1]:null,average:recent.length?recent.reduce((n,[,v])=>n+v,0)/recent.length:current,progress:p.startWeight!=null&&p.targetWeight!=null&&p.startWeight!==p.targetWeight?Math.min(1,Math.max(0,(current-p.startWeight)/(p.targetWeight-p.startWeight))):null};}
   function timer(state,action,now){number(now,0,Number.MAX_SAFE_INTEGER);const s=copy(state||{status:'idle',elapsed:0,since:null});if(action==='start'&&s.status==='idle'||action==='resume'&&s.status==='paused'){s.status='running';s.since=now;}else if(['pause','finish'].includes(action)&&s.status==='running'){s.elapsed+=Math.max(0,now-s.since);s.since=null;s.status=action==='pause'?'paused':'finished';}else if(action==='finish'&&s.status==='paused')s.status='finished';return s;}
   function elapsed(s,now){return Math.floor((s.elapsed+(s.status==='running'?Math.max(0,now-s.since):0))/1000);}
-  root.VkachNewAwakening=Object.freeze({profile,apply,eligible,nextStep,localDay,week,plan,journalList,rewards,economy,calorieBand,weightTrend,timer,elapsed});
+  root.VkachNewAwakening=Object.freeze({profile,apply,eligible,nextStep,localDay,week,plan,journalList,rewards,economy,calorieBand,weightTrend,timer,elapsed,financeProjection,growth,chronicle});
 })(typeof window==='undefined'?globalThis:window);
