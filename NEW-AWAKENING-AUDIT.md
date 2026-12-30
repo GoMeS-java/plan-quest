@@ -1,0 +1,54 @@
+# New Awakening — security audit and gated implementation
+
+Status: draft; **do not merge or deploy this as a completed release**. No real profile has been read, reset, migrated, or written. No other repository was modified. Only synthetic fixtures are present in this public branch; actual weights, targets, journal text and financial information must be entered privately on the owner's device.
+
+## Findings from source inspection
+
+| Boundary | Original | Separate edition | Result |
+|---|---|---|---|
+| Repositories | `GoMeS-java/plan-quest` | `GoMeS-java/vkach-2` | Separate repositories; no shared live source update in this change |
+| Web origin | GitHub Pages owner origin | Same GitHub Pages owner origin, different path | **Not a browser security boundary**: a script on the shared origin can read other same-origin storage |
+| Local storage | `plan.*` | `vkach.personal.*`, account-specific namespace | Distinct keys reduce accidental collisions; not access control |
+| Test profile | `plan.android-test.*` | Separate test namespace | Preview explicitly requires localhost, testMode, disabled cloud, empty clientId |
+| PWA | Relative scope, implicit ID; `plan-shell-` prefix includes scope | Relative scope, explicit personal ID; `vkach-personal-shell-` prefix includes scope | Distinct identities/cache prefixes; leave unchanged |
+| OAuth | Existing Google client, `drive.file` | Same client, origin restricted in config | A shared OAuth client is not edition isolation |
+| Sheets | `plan-data`; original `findFile` can use cached ID/discover by name | `vkach-personal-data`, appProperties edition marker and ownership checks | Different names, but original needs positive owner/edition validation before any rewrite; shared client remains a risk |
+| Firebase | No live `cloud` config committed; `vaults/$uid`, `subscriptions/$uid/$device` | No live `cloud` config committed; same paths/rules | Static rules deny other UIDs; no edition constraint. Cannot verify deployed project IDs, active config, or deployed rules from source alone |
+| Backup | Original v2 hash, no edition marker requirement | v2 requires personal edition marker | Original can accept a foreign v2 archive if valid; legacy compatibility must be explicit, not implicit cross-edition import |
+| Synchronization | LWW / discovery retention and cloud revisions | Separate code copies | No generation fence in existing original transport; old data may be reapplied after a plain reset |
+
+### Release gate (unresolved)
+
+1. Confirm the actually deployed URL and configuration of both applications, including exact production Firebase project/database IDs (or that Firebase is inactive), OAuth client IDs/authorized origins, and Drive app ownership. Do not send access tokens, secret keys or backups into GitHub.
+2. A strict same-origin privacy boundary cannot be obtained by changing key prefixes. Provision a distinct HTTPS origin for **the original only**, while keeping the other edition untouched. Use a separate Google OAuth client and separate project/database or a server-enforced edition/owner boundary. Validate ownership and edition on every cloud read/write; no name-only discovery. Confirm PWA and storage migration for original with a user-controlled verified copy; no cross-edition import.
+3. Test production-equivalent rules with synthetic owners and strangers, including cross-edition same-UID attempts and old-generation writes. Server must enforce the active epoch, immutable archive ownership, revision monotonicity and rejection of obsolete clients. Keep the existing transport disabled for reset until this is proven.
+4. Confirm backup roundtrip on isolated synthetic data, then prepare original owner's verified export and a separate archive. A live reset is a separate, explicitly authorized operation; no reset on startup, on merge, on version change, or on calendar date alone. The calendar date merely gates the new story.
+5. Never touch the other edition or its deployment, secrets, database, OAuth configuration, or data. No production cloud rules were deployed in this branch.
+
+## Implemented in this draft
+
+- `src/new-awakening.js`: pure domain reducers and runtime-supplied settings. Local calendar/weekly grouping, voluntary rituals, mode/readiness, 14-day reading gate, gym earliest date guard, one substantial change at a time, capped rewards, step proposals, descriptive nutrition bands (no reward for eating less), weight history/trend, actual meditation time and deduplicated receipts, books/page logs, private diary with timestamp/offset/timezone, draft/edit/delete/restore/search, weekly marks/goals and first seals. Timeline stores seal identifiers, not journal contents. The existing game's actual balance is not yet changed.
+- `src/new-awakening-reset.js`: in-memory reset proposal only, explicit confirmation, canonical SHA-256 archive and verification, version/owner/epoch check and stale-generation rejection. It does not call existing production storage/cloud APIs. This is **not** a production backup or reset mechanism.
+- `tests/new-awakening-preview.js`: explicit localhost-only harness panel inside the existing Android test shell. Uses test PlanDB transaction API. Not linked or shipped in `docs/`, not used by production build. Panels for Today, Diary, Meditation and Balance. The journal preview supports drafts and undo; it is not the final integrated UI.
+- New tests use only synthetic data. Existing source and publication artifacts otherwise unchanged.
+
+## Remaining integration checklist
+
+- Complete production isolation gate before wiring any personal data or reset. Migrate original safely with owner confirmation; test true server access.
+- Adapt the existing `pointsInfo`, `growthInfo`, chains/trials, room upgrades, ascension, achievements, Tree, chronicle, the actual store and forge. Remove all penalty paths and IRL store from active UI (currently unchanged); verify static and runtime regressions. Use capped receipt-based economy without rewarding weight/calorie restriction.
+- Integrate the new rituals, step goals, home/gym logging and actual food/weight records in the existing game sections, and connect configurable weekly/long goals and finances without obligatory dates. Do not duplicate existing food/finance data.
+- Integrate diary on the protected profile with per-entry merge, calendar/export, autosave and explicit private opening; integrate persistent timer, reading UI, adaptive readiness and opt-in notifications. Add all permanent seals and Tree/Chronicle integration. The prototype only covers some of these.
+- Confirm app-level offline and storage quota behavior, mobile layouts, complete existing test matrix, and physical Android PWA. No screenshots of real user records.
+
+## Test commands
+
+```sh
+npm run test:awakening
+node tests/cloud-final.mjs
+python build.py --test
+npm run test:awakening-browser
+npm run test:isolation
+npm run test:cloud-rules
+```
+
+The browser test requires working Chromium; Firebase-rule tests require local emulators. Never point either at production services. A passing guard model is not proof of deployed isolation.
