@@ -31,7 +31,8 @@
     "test:auras": "node tests/aura-art.mjs",
     "test:frames": "node tests/frame-art.mjs",
     "test:awakening": "node tests/new-awakening.mjs && node tests/new-awakening-reset.mjs",
-    "test:awakening-browser": "python build.py --test && node tests/new-awakening-browser.mjs"
+    "test:awakening-browser": "python build.py --test && node tests/new-awakening-browser.mjs",
+    "test:awakening-lab": "python tools/build_awakening_lab.py && node tests/new-awakening-lab.mjs"
   },
   "devDependencies": {
     "playwright": "1.62.1"

@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Local synthetic-only integration build. Never modifies src/game.html or docs/.
+Serve on a fresh loopback origin. Do not publish this directory or use real data.
+"""
+import hashlib,json,re,shutil,subprocess,sys
+from pathlib import Path
+root=Path(__file__).resolve().parents[1]; out=root/'awakening-lab'; src=root/'src'
+subprocess.run([sys.executable,'build.py','--test'],cwd=root,check=True,stdout=subprocess.DEVNULL)
+if out.exists(): shutil.rmtree(out)
+shutil.copytree(root/'android-test',out)
+for name in ['new-awakening.js','new-awakening-lab.js']:
+    shutil.copy(src/name,out/name)
+page=out/'index.html'; g=page.read_text();
+def patch(old,new):
+    global g
+    if g.count(old)!=1: raise RuntimeError(f'Expected exactly one patch anchor: {old[:120]} ({g.count(old)})')
+    g=g.replace(old,new,1)
+patch('<script src="localdb.js"></script>','<script src="localdb.js"></script><script src="new-awakening.js"></script><script src="new-awakening-lab.js"></script>')
+patch("  function activeIdx(k) {", "  function activeIdx(k) { return []; /* laboratory disables legacy daily rules */ }\n  function oldActiveIdx(k) {")
+patch('  function trialOf(k) {','  function trialOf(k) { return null; }\n  function oldTrialOf(k) {')
+patch('    lastGI = GI;\n    Object.keys(GI.pts)', '    lastGI = GI;\n    if(window.VkachAwakeningLab)return VkachAwakeningLab.economy();\n    Object.keys(GI.pts)')
+for fn,tab in [('renderToday','today'),('renderWeek','week'),('renderGoals','goals'),('renderShop','shop')]:
+    patch(f'  function {fn}() {{', f"  function {fn}() {{ if(window.VkachAwakeningLab){{VkachAwakeningLab.render('{tab}');return;}}")
+patch('function abyssReconcile(){','function abyssReconcile(){ if(window.VkachAwakeningLab)return;')
+patch('function abyssBalance(e,purchases){','function abyssBalance(e,purchases){ if(window.VkachAwakeningLab)return VkachAwakeningLab.economy(purchases).avail;')
+patch('function purchasePoints(tx) {','function purchasePoints(tx) { if(window.VkachAwakeningLab)return VkachAwakeningLab.economy(tx.list(\'buys\'),tx.get(VkachAwakeningLab.PATH));')
+patch("if(abyssBalance(tx.get('cfg/abyss-economy'),purchases)<offer.cost)return 'Не хватает Эссенции Бездны.';", "if(p.avail<offer.cost)return 'Не хватает Осколков судьбы.';")
+patch("currency:'abyss',room:room,level:offer.level", "currency:'shards',room:room,level:offer.level")
+patch("'Построено: '+offer.name+'. Потрачено эссенций: '","'Построено: '+offer.name+'. Потрачено осколков: '")
+patch("'Эссенция Бездны: '+essence+'. Ядра души сохранены для «Воспоминаний».'","'Осколки судьбы: '+essence+'. Только игровые улучшения.'")
+patch("+' ЭССЕНЦИЙ'", "+' ОСКОЛКОВ'")
+patch("+' эссенций.'", "+' осколков.'")
+patch('  function buy(it) {','  function buy(it) { if(window.VkachAwakeningLab)return;')
+patch('  function destinyGrowth(today,capital,progress){','  function destinyGrowth(today,capital,progress){ if(window.VkachAwakeningLab)return VkachAwakeningLab.tree(today,capital);')
+patch('      var smoking=VkachChainsUI.todayStatus();','      var smoking=null;')
+patch("tasks:'Задания '+idx.filter(function(i){return Boolean((item.q||[])[i]);}).length+'/'+idx.length,", "tasks:'Осколки '+VkachAwakeningLab.economy().avail,")
+patch("steps:'Шаги '+(item.steps==null?'—':fmt(item.steps))", "steps:'Шаги '+(VkachAwakeningLab.state()?.days[day]?.steps??'—')")
+patch("VkachChainsUI.mountQuick(home,dock);", "/* smoking quick entry disabled in laboratory */")
+patch("VkachChainsUI.connect(db, enqueue, requestProfileRender, function(){window.__citadelShell?.refreshToday();});", "/* active smoking data not subscribed in laboratory */")
+patch("var pinsKey=uiPrefix+'citadel.pins.v1',pins=['food','today','money','chains'];", "destinations=destinations.filter(function(x){return x[0]!=='chains';});var pinsKey=uiPrefix+'citadel.pins.v1',pins=['food','today','money','goals'];")
+patch("items.forEach(function(entry){navAction(entry,content,false);});allFunctions.appendChild(group);", "items.filter(function(entry){return entry[0]!=='chains';}).forEach(function(entry){navAction(entry,content,false);});allFunctions.appendChild(group);")
+patch("else if(id==='chains')citadelNavigate('today','chains-daily');", "else if(id==='chains')return;")
+patch('  function renderDiet() {', '  function renderDiet() { if(window.VkachAwakeningLab){VkachAwakeningLab.renderBody(food.summary(dkey(new Date())));return;}')
+patch("if(loaded)abyssSchedule();", "if(loaded&&!window.VkachAwakeningLab)abyssSchedule();")
+patch("var p=pointsInfo();shellStatus.textContent=", "var p=pointsInfo();shellStatus.textContent=") # checked stable anchor
+# Rename old navigation to the in-game wallet. Old controls remain inert because
+# legacy game listeners still reference their IDs; they cannot be clicked.
+g=g.replace('Воспоминания','Казна').replace('ВОСПОМИНАНИЯ','КАЗНА').replace("['shop','Память']","['shop','Казна']")
+g=g.replace('Ядра души','Осколки судьбы').replace('ЯДРА ДУШИ','ОСКОЛКИ СУДЬБЫ')
+g=g.replace('Эссенция Бездны','Осколки судьбы')
+css='''<style>.na-legacy,#chains-settings-open,#chains-goal,#chains-profile,#chains-daily,#diet-sum,#diet-sum+.note,#citadel-trial,#citadel-daily-list,#citadel-weekly-list,#citadel-weekly-count{display:none!important}.na-panel{padding:10px 0;color:#e1d6e8;font:15px system-ui}.na-panel h3{margin:8px 0 10px;font:20px Georgia,serif;color:#e7cca8}.na-group{border:1px solid #604b74;border-radius:12px;padding:10px;margin:10px 0;background:#20192a}.na-group summary{font-weight:600;color:#cdb4e6;padding:6px;cursor:pointer}.na-button{color:inherit;background:#291e36;border:1px solid #785f91;border-radius:8px;padding:9px 12px;min-height:44px;font:inherit;margin:3px}.na-button[aria-pressed=true]{color:#ccedc8;border-color:#94bd8e;background:#283b32}.na-full{display:block;width:100%;text-align:left}.na-panel label{display:block;margin:10px 0;color:#cdbbd6}.na-panel input,.na-panel textarea{width:100%;font:inherit;background:#21182c;border:1px solid #6c5485;color:#f0e5f4;border-radius:8px;padding:10px;box-sizing:border-box}.na-panel textarea{min-height:155px;resize:vertical}.na-row{display:flex;flex-wrap:wrap;gap:3px}.na-muted{font-size:13px;color:#c7b5cf;line-height:1.55}.na-clock{text-align:center;border:1px solid #765999;background:radial-gradient(ellipse,#4a3265,#17121f);font-size:44px;border-radius:18px;padding:28px;font-variant-numeric:tabular-nums}.na-status{color:#e5ba9f;padding:5px}</style>'''
+patch('</head>',css+'</head>')
+g=g.replace('ТЕСТОВАЯ ВЕРСИЯ · Отдельные сохранения','ЛАБОРАТОРИЯ НОВОГО ПРОБУЖДЕНИЯ · Только синтетика')
+# Guard before all app scripts. If mistakenly opened remotely, replace document
+# immediately. The local adapter and database also check configuration/origin.
+patch('<script src="config.js"></script>', '<script>if(!["localhost","127.0.0.1"].includes(location.hostname)){document.open();document.write("<!doctype html><title>Local test only</title><p>Local test only</p>");document.close();throw Error("Local test only");}</script><script src="config.js"></script>')
+page.write_text(g)
+conf=out/'config.js';conf.write_text(conf.read_text()+'\nwindow.PLAN_CONFIG.awakeningLab=true;\n')
+db=out/'localdb.js';s=db.read_text().replace("var PREFIX = CFG.testMode ? 'plan.android-test.' : 'plan.';","if(!CFG.awakeningLab||!CFG.testMode||CFG.cloudEnabled!==false||CFG.clientId||!['localhost','127.0.0.1'].includes(location.hostname))return;\n  var PREFIX = 'plan.awakening-lab.';");db.write_text(s)
+m=out/'manifest.json';manifest=json.loads(m.read_text());manifest.update(name='Вкач · Лаборатория',short_name='Вкач LAB',id='./awakening-lab');m.write_text(json.dumps(manifest,ensure_ascii=False))
+sw=out/'sw.js';s=sw.read_text().replace("'plan-shell-'","'plan-awakening-lab-shell-'");s=s.replace('var SHELL = [','var SHELL = ["new-awakening.js", "new-awakening-lab.js", ');digest=hashlib.sha256((g+''.join((out/n).read_text() for n in ['new-awakening.js','new-awakening-lab.js','config.js','localdb.js'])).encode()).hexdigest()[:10];s=re.sub(r"var VERSION = '[^']+';",f"var VERSION = '{digest}';",s,count=1);sw.write_text(s)
+print('Built test-only awakening-lab; serve only from fresh localhost origin; no docs changes.')

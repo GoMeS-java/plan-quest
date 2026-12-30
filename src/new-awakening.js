@@ -27,7 +27,7 @@
     integer(stepGoal,0,50000);integer(stepCeiling,stepGoal,50000);
     if(startWeight!==null)number(startWeight,1,1000);if(targetWeight!==null)number(targetWeight,1,1000);
     if(calorieBands!==null){number(calorieBands.low,1,100000);number(calorieBands.high,calorieBands.low,100000);}
-    return {schema:1,epoch,startDay,gymEarliest,stepGoal,stepCeiling,startWeight,targetWeight,calorieBands:copy(calorieBands),mode:'normal',readiness:null,phases:{reading:null,gym:null},days:{},weeks:{},books:{},journal:{},draft:null,weights:{},goals:{},checks:{},seals:{},reminders:{},history:[{kind:'start',day:startDay}],lastIncrease:null,lastActivation:null};
+    return {schema:1,epoch,startDay,gymEarliest,stepGoal,stepCeiling,startWeight,targetWeight,calorieBands:copy(calorieBands),mode:'normal',readiness:null,phases:{reading:null,gym:null},days:{},weeks:{},weeklyDefs:{},deferredUntil:{},books:{},journal:{},draft:null,weights:{},goals:{},checks:{},seals:{},earnedDays:{},reminders:{},history:[{kind:'start',day:startDay}],lastIncrease:null,lastActivation:null};
   }
   function active(p,day){if(dayNumber(day)<dayNumber(p.startDay))fail('before awakening');}
   function dayRow(p,d){active(p,d);return p.days[d]??(p.days[d]={rituals:{},steps:null,stepGoal:p.stepGoal,meditationSeconds:0,reading:{},workouts:{}});}
@@ -35,7 +35,7 @@
   function weeklyCount(p,w,type){return Object.entries(p.days).filter(([d])=>week(d)===w).reduce((n,[,row])=>n+Object.values(row.workouts).filter(x=>x.type===type).length,0);}
   function eligible(p,kind,day){
     active(p,day);if(!['reading','gym'].includes(kind))fail('unknown phase');
-    if(p.phases[kind])return false;
+    if(p.phases[kind]||(p.deferredUntil?.[kind]&&day<p.deferredUntil[kind]))return false;
     if(dayNumber(day)-dayNumber(p.startDay)<14||p.mode!=='normal'||p.readiness!=='easy')return false;
     if(p.lastActivation&&dayNumber(day)-dayNumber(p.lastActivation)<14)return false;
     if(kind==='gym'&&day<p.gymEarliest)return false;
@@ -67,6 +67,9 @@
       case 'activate':{
         if(!eligible(p,e.kind,d)||e.confirmed!==true)fail('phase not ready');p.phases[e.kind]=d;p.lastActivation=d;
         seal(p,'first-breath',d);p.history.push({kind:'phase',key:e.kind,day:d});break;}
+      case 'phase-defer':{
+        if(!['reading','gym'].includes(e.kind)||p.phases[e.kind])fail('unknown or active phase');
+        p.deferredUntil??={};p.deferredUntil[e.kind]=new Date((dayNumber(d)+integer(e.days,1,60))*DAY).toISOString().slice(0,10);break;}
       case 'step-goal':{
         const v=integer(e.amount,0,p.stepCeiling),proposal=nextStep(p,d);
         if(v>p.stepGoal&&(e.confirmed!==true||v!==proposal))fail('increase not ready');
@@ -104,16 +107,37 @@
         const amount=integer(e.pages,1,100000);if(b.total!==null&&b.page+amount>b.total)fail('above total');
         row.reading[session]={book:key,pages:amount};b.page+=amount;if(b.total!==null&&b.page===b.total){b.finished=true;seal(p,'first-book',d);}seal(p,'open-book',d);break;}
       case 'weight':p.weights[d]=number(e.amount,1,1000);break;
+      case 'weekly-definition':{
+        const key=id(e.id),title=str(e.title,300).trim();if(!title)fail('weekly title required');p.weeklyDefs??={};p.weeklyDefs[key]={title,archived:!!e.archived};break;}
+      case 'settings':{
+        if(e.calorieBands!==undefined){const b=e.calorieBands;if(b!==null){number(b.low,1,100000);number(b.high,b.low,100000);}p.calorieBands=copy(b);}
+        if(e.startWeight!==undefined)p.startWeight=e.startWeight===null?null:number(e.startWeight,1,1000);
+        if(e.targetWeight!==undefined)p.targetWeight=e.targetWeight===null?null:number(e.targetWeight,1,1000);break;}
       case 'weekly':{
         const w=week(d);p.weeks[w]??={};p.weeks[w][id(e.id)]=!!e.done;break;}
       case 'goal':{
         const key=id(e.id);if(e.status&&!['active','archived','done'].includes(e.status))fail('unknown status');
-        p.goals[key]={title:str(e.title,300),description:str(e.description||'',2000),status:e.status||'active'};break;}
+        const title=str(e.title,300).trim();if(!title)fail('goal title required');p.goals[key]={title,description:str(e.description||'',2000),status:e.status||'active'};break;}
       case 'reminder':{
         if(!['hygiene','meditation','reading','workout','review'].includes(e.key))fail('unknown reminder');p.reminders[e.key]=!!e.enabled;break;}
       default:fail('unknown action');
     }
+    const priorDays=Object.entries(p.days).filter(([k,r])=>k<d&&Object.values(r.rituals).some(Boolean)).map(([k])=>k).sort();
+    if(e.type==='ritual'&&e.done){
+      const previous=priorDays.at(-1);if(previous&&dayNumber(d)-dayNumber(previous)>=4)seal(p,'return',d);
+      if(dayNumber(d)-dayNumber(p.startDay)>=14&&priorDays.length>=7)seal(p,'foundation',d);
+    }
+    if(e.type==='check'&&e.value!=='hard'&&dayNumber(d)-dayNumber(p.startDay)>=14&&priorDays.length>=4)seal(p,'first-breath',d);
+    if(e.type==='mode'&&e.value==='recovery'&&priorDays.length>=4)seal(p,'keeper',d);
+    p.earnedDays??={};
+    p.earnedDays[d]=Math.max(p.earnedDays[d]||0,rewards(p,d));
     return p;
+  }
+  function economy(p,purchases=[]){
+    const earned=Object.values(p?.earnedDays||{}).reduce((a,b)=>a+b,0)+Object.keys(p?.seals||{}).length;
+    const spent=purchases.filter(x=>x.kind==='citadel-room'&&x.currency==='shards').reduce((n,x)=>n+(Number(x.cost)||0),0);
+    let L=1,P=earned,need=40;while(P>=need){P-=need;L++;need=40+20*(L-1);}
+    return {earned,spent,L,P,need,avail:Math.max(0,earned-spent),upgrades:L-1,lossY:0,missY:[],missToday:0,kRun:0,shields:0,shieldUsedY:false};
   }
   function journalList(p,{day,month,query='',deleted=false}={}){
     const q=query.toLocaleLowerCase();return Object.values(p.journal).filter(j=>j.deleted===deleted&&(!day||j.created.localDay===day)&&(!month||j.created.localDay.startsWith(month))&&(!q||(j.title+' '+j.body).toLocaleLowerCase().includes(q))).sort((a,b)=>b.created.at.localeCompare(a.created.at));
@@ -131,5 +155,5 @@
   function weightTrend(p){const rows=Object.entries(p.weights).sort(([a],[b])=>a.localeCompare(b));if(!rows.length&&p.startWeight==null)return null;const latest=rows.at(-1),current=latest?.[1]??p.startWeight,anchor=latest?dayNumber(latest[0]):dayNumber(p.startDay),recent=rows.filter(([d])=>anchor-dayNumber(d)<=6),month=rows.filter(([d])=>anchor-dayNumber(d)<=30);return {current,fromStart:p.startWeight==null?null:current-p.startWeight,monthChange:month.length>1?current-month[0][1]:null,average:recent.length?recent.reduce((n,[,v])=>n+v,0)/recent.length:current,progress:p.startWeight!=null&&p.targetWeight!=null&&p.startWeight!==p.targetWeight?Math.min(1,Math.max(0,(current-p.startWeight)/(p.targetWeight-p.startWeight))):null};}
   function timer(state,action,now){number(now,0,Number.MAX_SAFE_INTEGER);const s=copy(state||{status:'idle',elapsed:0,since:null});if(action==='start'&&s.status==='idle'||action==='resume'&&s.status==='paused'){s.status='running';s.since=now;}else if(['pause','finish'].includes(action)&&s.status==='running'){s.elapsed+=Math.max(0,now-s.since);s.since=null;s.status=action==='pause'?'paused':'finished';}else if(action==='finish'&&s.status==='paused')s.status='finished';return s;}
   function elapsed(s,now){return Math.floor((s.elapsed+(s.status==='running'?Math.max(0,now-s.since):0))/1000);}
-  root.VkachNewAwakening=Object.freeze({profile,apply,eligible,nextStep,localDay,week,plan,journalList,rewards,calorieBand,weightTrend,timer,elapsed});
+  root.VkachNewAwakening=Object.freeze({profile,apply,eligible,nextStep,localDay,week,plan,journalList,rewards,economy,calorieBand,weightTrend,timer,elapsed});
 })(typeof window==='undefined'?globalThis:window);
