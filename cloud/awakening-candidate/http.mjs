@@ -1,5 +1,6 @@
 // HTTP gateway handler. No default project, credentials, listener or deploy command.
 import {decodeProfile,encodeProfile,writeProfile} from './gateway.mjs';
+import {validateAwakening,validatePrivateRows,validatePurchases} from './profile-schema.mjs';
 const MAX=3*1024*1024;
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const fail=message=>{throw new Error(message);};
@@ -23,6 +24,7 @@ export function validateDocuments(profile){
   if(!p||p.schema!==1||p.epoch!==profile.epoch||typeof p.startDay!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(p.startDay))fail('profile generation mismatch');
   for(const key of ['days','weeks','journal','books','goals','seals','earnedDays','journalDays','phases','growthEvidence','reminders'])if(!p[key]||typeof p[key]!=='object'||Array.isArray(p[key]))fail('invalid awakening profile');
   if(!Array.isArray(p.history)||p.history[0]?.kind!=='start'||p.history[0]?.day!==p.startDay||!['normal','light','recovery','return'].includes(p.mode))fail('invalid history');
+  validateAwakening(p,profile.epoch);validatePrivateRows(profile.docs);validatePurchases(profile.docs,p);
   return profile;
 }
 function json(res,status,body){res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'});res.end(JSON.stringify(body));}
@@ -46,7 +48,7 @@ export function createGatewayHandler({verifyToken,store,allowedOrigin,testMode=f
     try{const bearer=/^Bearer ([^\s]+)$/.exec(req.headers.authorization||'');if(!bearer||bearer[1].length>16000)fail('missing bearer');principal=await verifyToken(bearer[1]);}catch{return json(res,401,{error:'authentication_required'});}
     if(!principal||principal.edition!=='original-awakening'||typeof principal.uid!=='string')return json(res,403,{error:'edition_denied'});
     if(req.method==='GET'){
-      try{const vault=await store.read(principal.uid);validateDocuments(vault.active);return json(res,200,{packet:encodeProfile(vault.active),revision:vault.active.revision});}
+      try{const vault=await store.read(principal.uid);const packet=encodeProfile(vault.active);validateDocuments(decodeProfile(principal,packet));return json(res,200,{packet,revision:vault.active.revision});}
       catch{return json(res,409,{error:'profile_unavailable'});}
     }
     let body;

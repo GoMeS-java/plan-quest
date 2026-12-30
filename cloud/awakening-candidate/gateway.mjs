@@ -2,6 +2,7 @@
 // The host MUST obtain principal from verified authentication, never from request JSON,
 // and supply an atomic transaction adapter over the isolated original-only database.
 import {createHash,timingSafeEqual} from 'node:crypto';
+import {validateAwakening,validatePrivateRows,validatePurchases} from './profile-schema.mjs';
 import '../../src/new-awakening.js';
 import '../../src/new-awakening-world.js';
 import '../../src/new-awakening-wardrobe.js';
@@ -36,13 +37,16 @@ export function decodeProfile(principal,packet){
 function validateTransition(active,next){
   const before=active.docs['cfg/new-awakening']?.d,after=next.docs['cfg/new-awakening']?.d;
   if(!before)return; // framework core also supports synthetic generic fixtures
-  if(!after||after.epoch!==before.epoch||after.startDay!==before.startDay)fail('history identity changed');
+  if(!after||after.epoch!==before.epoch||after.startDay!==before.startDay||after.gymEarliest!==before.gymEarliest||after.stepCeiling!==before.stepCeiling)fail('history identity changed');
   for(const key of Object.keys(active.docs))if(!Object.hasOwn(next.docs,key))fail('document omitted without tombstone');
+  for(const [path,record] of Object.entries(active.docs))if(path.startsWith('buys/')&&record.d&&canon(record.d)!==canon(next.docs[path]?.d))fail('purchase receipt changed');
   for(const key of ['journalDays','seals','earnedDays']){
     for(const [id,value] of Object.entries(before[key]||{})){
       const retained=after[key]?.[id];if(key==='earnedDays'?!(typeof retained==='number'&&retained>=value):retained!==value)fail('earned receipt removed');
     }
   }
+  for(const kind of ['reading','gym'])if(before.phases[kind]&&after.phases[kind]!==before.phases[kind])fail('phase receipt removed');
+  for(const [day,row] of Object.entries(before.days||{}))for(const field of ['sessions','workouts','reading'])for(const [id,value] of Object.entries(row[field]||{}))if(canon(after.days?.[day]?.[field]?.[id])!==canon(value))fail('activity receipt removed or changed');
   // The narrative uses only permanent behavior flags. A newer snapshot may add, never revoke them.
   for(const [day,flags] of Object.entries(after.growthEvidence||{})){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day))||new Date(Date.parse(day)).toISOString().slice(0,10)!==day||day<after.startDay||!flags||Array.isArray(flags)||typeof flags!=='object'||Object.entries(flags).some(([key,value])=>!['body','will','mind','path','citadel'].includes(key)||value!==true))fail('invalid growth evidence');
@@ -89,6 +93,7 @@ function validateTransition(active,next){
   for(const [id,entry] of Object.entries(before.journal||{})){
     const retained=after.journal?.[id];if(!retained||canon(retained.created)!==canon(entry.created))fail('journal history omitted or re-dated');
   }
+  validateAwakening(after,next.epoch);validatePrivateRows(next.docs);validatePurchases(next.docs,after);
 }
 export async function writeProfile(principal,packet,expectedRevision,store){
   const uid=owner(principal),next=decodeProfile(principal,packet);
