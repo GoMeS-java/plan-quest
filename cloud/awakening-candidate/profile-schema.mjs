@@ -95,17 +95,17 @@ export function validatePrivateRows(docs){
   }
 }
 
-// The existing ten rooms and exact two-stage prices; no alternative reward shop.
-const ranks={throne:1,observatory:5,rest:1,study:1,archive:10,forge:5,gatehouse:1,refectory:5,cloister:8,vault:20};
-export function validatePurchases(docs,p){
+// One price/room/rank contract. Legacy paid receipts keep their original price.
+export function validatePurchases(docs,p,previousDocs=null){
   const purchases=Object.entries(docs).filter(([k,v])=>k.startsWith('buys/')&&v.d!==null);
   const wallet=A.economy(p);
   let cost=0;
   for(const [path,{d:r}] of purchases){
-    require(Object.hasOwn(ranks,r.room)&&r.kind==='citadel-room'&&r.currency==='shards'&&[2,3].includes(r.level));
+    const offer=A.roomOffer(r.room,r.level);require(offer&&r.kind==='citadel-room'&&r.currency==='shards');
     const key='citadel-'+r.room+'-'+r.level;
-    require(path==='buys/'+key&&r.item===key&&r.cost===(r.level===2?5:12)&&int(r.ts,0,Number.MAX_SAFE_INTEGER));
-    require(wallet.L>=Math.max(ranks[r.room]+(r.level===3?3:0),r.level===2?3:8));
+    const historical=r.cost===(r.level===2?5:12)&&(!previousDocs||previousDocs[path]?.d?.cost===r.cost);
+    require(path==='buys/'+key&&r.item===key&&(r.cost===offer.cost||historical)&&int(r.ts,0,Number.MAX_SAFE_INTEGER));
+    require(wallet.L>=offer.rank);
     if(r.level===3)require(docs['buys/citadel-'+r.room+'-2']?.d);
     cost+=r.cost;
   }

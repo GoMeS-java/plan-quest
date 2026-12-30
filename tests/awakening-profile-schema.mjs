@@ -7,9 +7,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 const sandbox={window:{}};runInNewContext(readFileSync(new URL('../src/citadel-world.js',import.meta.url),'utf8'),sandbox);
 const expectedRanks=sandbox.window.CitadelWorld.ranks;
-const schema=readFileSync(new URL('../cloud/awakening-candidate/profile-schema.mjs',import.meta.url),'utf8');
-assert.deepEqual(JSON.parse(JSON.stringify(runInNewContext('('+schema.match(/const ranks=(\{[^}]+\});/)[1]+')'))),JSON.parse(JSON.stringify(expectedRanks)));
-assert.match(readFileSync(new URL('../src/game.html',import.meta.url),'utf8'),/cost:next===2\?5:12/);
+assert.deepEqual(globalThis.VkachNewAwakening.roomRanks,JSON.parse(JSON.stringify(expectedRanks)));
 const A=globalThis.VkachNewAwakening,F=globalThis.VkachFood;
 const epoch='synthetic-schema',startDay='2027-01-02',owner='synthetic-owner';
 let p=A.profile({epoch,startDay,gymEarliest:'2027-02-01',stepGoal:1000,stepCeiling:7000});
@@ -54,16 +52,16 @@ mutate((p,d)=>d['food-days/'+startDay].d.complete='yes');
 for(let i=0;i<20;i++){const day=new Date(Date.parse('2027-01-17')+i*86400000).toISOString().slice(0,10);for(const key of ['teeth-am','wash','skin-am','teeth-pm','skin-pm','shower'])ev(day,'ritual',{key,done:true});ev(day,'steps',{amount:1000});}
 const purchase=(room,level,cost)=>({kind:'citadel-room',currency:'shards',room,level,item:'citadel-'+room+'-'+level,name:'Fixture',cost,ts:1});
 const richer=structuredClone(good);richer.docs['cfg/new-awakening'].d=p;
-const path='buys/citadel-rest-2';richer.docs[path]={d:purchase('rest',2,5),u:1};
+const path='buys/citadel-rest-2';richer.docs[path]={d:purchase('rest',2,14),u:1};
 assert.equal(validateDocuments(richer),richer);
 for(const mutate of [
  d=>d[path].d.cost=-5,
  d=>d[path].d.currency='abyss',
  d=>d[path].d.kind='irl',
  d=>d[path].d.room='vault',
- d=>d['buys/citadel-vault-2']={d:purchase('vault',2,5),u:1},
- d=>d['buys/citadel-study-3']={d:purchase('study',3,12),u:1},
- d=>d['buys/duplicate']={d:purchase('rest',2,5),u:1}
+ d=>d['buys/citadel-vault-2']={d:purchase('vault',2,A.roomOffer('vault',2).cost),u:1},
+ d=>d['buys/citadel-study-3']={d:purchase('study',3,A.roomOffer('study',3).cost),u:1},
+ d=>d['buys/duplicate']={d:purchase('rest',2,14),u:1}
 ]){const bad=structuredClone(richer);mutate(bad.docs);assert.throws(()=>validateDocuments(bad));}
 let vault={control:{epoch},active:good,archives:{}};
 const store={read:async()=>vault,transact:async(uid,f)=>{vault=f(vault);return vault;}};

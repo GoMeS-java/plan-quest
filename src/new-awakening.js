@@ -190,11 +190,29 @@
     p.earnedDays[d]=Math.max(p.earnedDays[d]||0,rewards(p,d));
     return p;
   }
+  // One shared balance contract for the laboratory UI and candidate gateway.
+  const roomRanks=Object.freeze({throne:1,observatory:5,rest:1,study:1,archive:10,forge:5,gatehouse:1,refectory:5,cloister:8,vault:20});
+  const secondRoomRanks=Object.freeze({throne:11,observatory:13,rest:8,study:9,archive:18,forge:12,gatehouse:10,refectory:14,cloister:16,vault:23});
+  function rankNeed(rank){integer(rank,1,1000000000);return rank<=23?34+2*(rank-1):78+12*(rank-23);}
+  function roomOffer(room,level){
+    if(!own(roomRanks,room)||![2,3].includes(level))return null;
+    const base=roomRanks[room],rank=level===2?Math.max(base,2):secondRoomRanks[room];
+    return {room,level,rank,cost:level===2?14+3*(base-1):30+6*(base-1)};
+  }
   function economy(p,purchases=[]){
     const earned=Object.values(p?.earnedDays||{}).reduce((a,b)=>a+b,0)+Object.keys(p?.seals||{}).length+Object.keys(p?.journalDays||{}).length;
     const spent=purchases.filter(x=>x.kind==='citadel-room'&&x.currency==='shards').reduce((n,x)=>n+(Number(x.cost)||0),0);
-    let L=1,P=earned,need=40;while(P>=need){P-=need;L++;need=40+20*(L-1);}
+    let L=1,P=earned,need=rankNeed(L);while(P>=need){P-=need;L++;need=rankNeed(L);}
     return {earned,spent,L,P,need,avail:Math.max(0,earned-spent),upgrades:L-1,lossY:0,missY:[],missToday:0,kRun:0,shields:0,shieldUsedY:false};
+  }
+  function construction(p,purchases=[]){
+    const wallet=economy(p,purchases),completed=new Set(purchases.filter(b=>b.kind==='citadel-room'&&b.currency==='shards'&&roomOffer(b.room,b.level)).map(b=>b.room+':'+b.level));
+    const offers=Object.keys(roomRanks).flatMap(room=>{
+      const level=completed.has(room+':2')?completed.has(room+':3')?null:3:2;
+      if(level===null)return [];
+      const offer=roomOffer(room,level);return [{...offer,status:wallet.L<offer.rank?'rank':wallet.avail<offer.cost?'shards':'available'}];
+    }).sort((a,b)=>a.rank-b.rank||a.cost-b.cost||a.room.localeCompare(b.room));
+    return {wallet,built:completed.size,total:20,offers};
   }
   function journalList(p,{day,month,query='',deleted=false}={}){
     const q=query.toLocaleLowerCase();return Object.values(p.journal).filter(j=>j.deleted===deleted&&(!day||j.created.localDay===day)&&(!month||j.created.localDay.startsWith(month))&&(!q||(j.title+' '+j.body).toLocaleLowerCase().includes(q))).sort((a,b)=>b.created.at.localeCompare(a.created.at));
@@ -294,5 +312,5 @@
   function weightTrend(p){const rows=Object.entries(p.weights).sort(([a],[b])=>a.localeCompare(b));if(!rows.length&&p.startWeight==null)return null;const latest=rows.at(-1),current=latest?.[1]??p.startWeight,anchor=latest?dayNumber(latest[0]):dayNumber(p.startDay),recent=rows.filter(([d])=>anchor-dayNumber(d)<=6),month=rows.filter(([d])=>anchor-dayNumber(d)<=30);return {current,fromStart:p.startWeight==null?null:current-p.startWeight,monthChange:month.length>1?current-month[0][1]:null,average:recent.length?recent.reduce((n,[,v])=>n+v,0)/recent.length:current,progress:p.startWeight!=null&&p.targetWeight!=null&&p.startWeight!==p.targetWeight?Math.min(1,Math.max(0,(current-p.startWeight)/(p.targetWeight-p.startWeight))):null};}
   function timer(state,action,now){number(now,0,Number.MAX_SAFE_INTEGER);const s=copy(state||{status:'idle',elapsed:0,since:null});if(action==='start'&&s.status==='idle'||action==='resume'&&s.status==='paused'){s.status='running';s.since=now;}else if(['pause','finish'].includes(action)&&s.status==='running'){s.elapsed+=Math.max(0,now-s.since);s.since=null;s.status=action==='pause'?'paused':'finished';}else if(action==='finish'&&s.status==='paused')s.status='finished';return s;}
   function elapsed(s,now){return Math.floor((s.elapsed+(s.status==='running'?Math.max(0,now-s.since):0))/1000);}
-  root.VkachNewAwakening=Object.freeze({exerciseProposal,phaseLabel,parseMealEstimate,weeklyCount,freshReadiness,profile,apply,eligible,nextStep,localDay,week,plan,journalList,rewards,economy,calorieBand,weightTrend,timer,elapsed,financeProjection,growth,chronicle,journalCalendar,reminderList,treeUnlocks});
+  root.VkachNewAwakening=Object.freeze({roomRanks,rankNeed,roomOffer,construction,exerciseProposal,phaseLabel,parseMealEstimate,weeklyCount,freshReadiness,profile,apply,eligible,nextStep,localDay,week,plan,journalList,rewards,economy,calorieBand,weightTrend,timer,elapsed,financeProjection,growth,chronicle,journalCalendar,reminderList,treeUnlocks});
 })(typeof window==='undefined'?globalThis:window);

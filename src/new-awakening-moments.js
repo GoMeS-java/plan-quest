@@ -57,7 +57,7 @@
  }
  function scenes(e){
   const make=(id,duration,line,room=e.room,extra={})=>({id,duration,speaker:e.title,line,room,...extra});
-  if(e.kind==='chapter')return [make('mirror',6500,e.line,null),make(e.id==='chapter:self-trust'?'moment-reconcile':'moment-rank',6500,e.reply,null),make('moment-restored',7000,'Твоя история продолжается в реальных делах.')];
+  if(e.kind==='chapter')return [make('mirror',6500,e.line,null),make(['chapter:self-trust','chapter:new-horizon'].includes(e.id)?'moment-reconcile':'moment-rank',6500,e.reply,null),make('moment-restored',7000,'Твоя история продолжается в реальных делах.')];
   if(e.kind==='micro')return [make('moment-'+e.pose,3000,e.line)];
   if(e.kind==='upgrade')return [make('moment-build',5000,'Спящий возвращает комнате прежнюю жизнь.',e.room,{level:e.level-1}),make('moment-restored',5000,'Камень хранит результат твоих усилий.',e.room,{level:e.level})];
   if(e.kind==='room'||e.kind==='floor')return [make('moment-door',4500,'Печать на древних вратах рассыпается.'),make('moment-restored',5500,'Стены встречают Спящего. Новый путь открыт.')];

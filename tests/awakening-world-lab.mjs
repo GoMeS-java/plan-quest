@@ -27,3 +27,19 @@ Realm.reconcile(tx,today,stamp,{});const earned=Realm.owned(data[Realm.path]);as
 Fate.reconcile(tx,W.fateEvidence(p,today,tx.list('buys')),stamp);assert(Fate.discovered(data['cfg/fate']).length>0);
 const snapshot=JSON.stringify(data['cfg/fate']);Fate.reconcile(tx,W.fateEvidence(p,today,tx.list('buys')),stamp+1);assert.equal(JSON.stringify(data['cfg/fate']),snapshot);
 console.log('PASS awakening-world: ignored old habit records, new activity and room evidence, persistent hidden discoveries, no duplicate receipts');
+
+// Execute the generated original-only UI offer function with its real balance
+// module. This parity check does not need a browser and covers all 20 offers.
+const {readFileSync}=await import('node:fs'),{runInNewContext}=await import('node:vm');
+const generated=readFileSync(new URL('../awakening-lab/index.html',import.meta.url),'utf8');
+const offerStart=generated.indexOf('function citadelUpgradeOffer(room,level)'),offerEnd=generated.indexOf('// v1: existing room purchases',offerStart);
+assert(offerStart>=0&&offerEnd>offerStart);
+const renovations=Object.fromEntries(Object.keys(A.roomRanks).map(room=>[room,['Fixture 1','Fixture 2']]));
+const context={citadelRenovations:renovations,document:{querySelector:()=>({dataset:{minRank:'1'}})},VkachNewAwakening:A};
+runInNewContext(generated.slice(offerStart,offerEnd),context);
+for(const room of Object.keys(A.roomRanks))for(const level of [2,3]){
+ const ui=context.citadelUpgradeOffer(room,level-1),expected=A.roomOffer(room,level);
+ assert.equal(ui.cost,expected.cost);assert.equal(ui.rank,expected.rank);assert.equal(ui.level,expected.level);
+}
+assert.equal(context.citadelUpgradeOffer('rest',3),null);
+console.log('PASS generated lab UI: all 20 offers use the same price and rank contract as the candidate server');

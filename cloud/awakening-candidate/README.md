@@ -59,3 +59,7 @@ This bridge is manual, upload-only and fail-closed. It does not import server sn
 `profile-schema.mjs` validates the current schema-1 profile against reducer ranges and internal references, journal timestamp coherence, capped earned-day receipts, weight and finance shapes, and food rows through the existing reader. The room-purchase check validates canonical keys, exact original rank/price rules, sequential improvements and earned balance. The gateway preserves previously paid rooms, phases and activity receipts. The HTTP read additionally verifies returned owner/edition/epoch. Unknown legacy world and config payloads still require validation/migration; these checks do not prove that self-reported activities actually happened and do not authorize deployment.
 
 Run `node tests/awakening-profile-schema.mjs` for the synthetic positive/negative fixtures. It does not connect to any Firebase project.
+
+### Revised laboratory balance
+
+The domain model now supplies the single room-offer and rank contract for the generated UI and gateway. New repairs use the updated prices (14/30 for starter rooms; scaled by the room's existing opening rank) and spaced rank requirements. An already paid historical 5/12-shard receipt is accepted at its original price; a new write cannot use that historical price, and an existing receipt cannot be repriced. The original deployed source is not changed. Run `node tests/new-awakening-balance.mjs` for the synthetic seven-month scenarios.

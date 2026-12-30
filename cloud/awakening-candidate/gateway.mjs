@@ -93,7 +93,7 @@ function validateTransition(active,next){
   for(const [id,entry] of Object.entries(before.journal||{})){
     const retained=after.journal?.[id];if(!retained||canon(retained.created)!==canon(entry.created))fail('journal history omitted or re-dated');
   }
-  validateAwakening(after,next.epoch);validatePrivateRows(next.docs);validatePurchases(next.docs,after);
+  validateAwakening(after,next.epoch);validatePrivateRows(next.docs);validatePurchases(next.docs,after,active.docs);
 }
 export async function writeProfile(principal,packet,expectedRevision,store){
   const uid=owner(principal),next=decodeProfile(principal,packet);

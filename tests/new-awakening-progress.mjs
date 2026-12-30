@@ -16,6 +16,6 @@ p=ev(p,day(0),'ritual',{key:'wash',done:false});assert.equal(P.story(p,day(0))[0
 p=ev(p,day(1),'mode',{value:'recovery'});assert.equal(P.story(p,day(200))[0].day,day(0));
 for(let i=0;i<60;i++){let d=day(i*2);p=ev(p,d,'ritual',{key:'wash',done:true});p=ev(p,d,'steps',{amount:100});p=ev(p,d,'meditation',{id:'m'+i,seconds:60});if(i===7)p=ev(p,d,'check',{value:'normal'});}
 assert(p.seals['first-breath']);assert(p.seals.foundation);
-const before=JSON.stringify(p),coins=A.economy(p).earned;const story=P.story(p,day(120));assert(story.every(c=>c.day));assert.equal(story.at(-1).day,day(118));
+const before=JSON.stringify(p),coins=A.economy(p).earned;const story=P.story(p,day(120));assert(story.slice(0,5).every(c=>c.day));assert.equal(story[4].day,day(118));assert(story.slice(5).every(c=>!c.day));
 const stats=P.project(p,day(120),records,{food:[day(116),day(116),day(119)]});assert.equal(stats.week.active,3);assert.equal(stats.week.food,2);assert.equal(stats.week.stepMean,100);assert.equal(stats.week.meditation,180);assert.equal(JSON.stringify(p),before);assert.equal(A.economy(p).earned,coins);
 console.log('PASS private progress: actual dated weights, latest-per-day, rolling mean, no weight or calendar story gates, cumulative real activity, privacy and no extra rewards');

@@ -35,9 +35,11 @@
    const f=root.VkachAwakeningWorld.facts(p,today),seals=f.seals,days=new Set([...f.active,...Object.entries(p.growthEvidence||{}).filter(([d,v])=>validDay(d,p,today)&&['will','mind','body'].some(k=>v[k])).map(([d])=>d)]).size;
    let stage=1;
    if(seals['first-breath'])stage=2;
-   if(stage>=2&&days>=21&&seals.foundation&&(['reading','gym'].some(k=>validDay(p.phases?.[k],p,today))||seals['inner-silence']))stage=3;
-   if(stage>=3&&days>=60&&Object.keys(seals).length>=4)stage=4;
-   if(stage>=4&&days>=120&&Object.keys(seals).length>=6&&Number(proof.rooms||0)>=3)stage=5;
+   const growth=root.VkachNewAwakening.growth(p,today);
+   if(stage>=2&&days>=21&&seals.foundation&&(['reading','gym'].some(k=>validDay(p.phases?.[k],p,today))||seals['inner-silence']||growth.mind.days>=4))stage=3;
+   const branches=(body,will,mind)=>growth.body.days>=body&&growth.will.days>=will&&growth.mind.days>=mind;
+   if(stage>=3&&days>=60&&(Object.keys(seals).length>=4||branches(15,30,12)))stage=4;
+   if(stage>=4&&days>=120&&(Object.keys(seals).length>=6||branches(40,60,24)))stage=5;
    for(let n=ledger.stage+1;n<=stage;n++)ledger.stages[n]=today;
    ledger.stage=Math.max(ledger.stage,stage);
    const eligible=x=>baseTier.has(x.id)||({

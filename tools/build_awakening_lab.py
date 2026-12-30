@@ -32,6 +32,8 @@ patch('function abyssBalance(e,purchases){','function abyssBalance(e,purchases){
 patch('function purchasePoints(tx) {','function purchasePoints(tx) { if(window.VkachAwakeningLab)return VkachAwakeningLab.economy(tx.list(\'buys\'),tx.get(VkachAwakeningLab.PATH));')
 patch("if(abyssBalance(tx.get('cfg/abyss-economy'),purchases)<offer.cost)return 'Не хватает Эссенции Бездны.';", "if(p.avail<offer.cost)return 'Не хватает Осколков судьбы.';")
 patch("currency:'abyss',room:room,level:offer.level", "currency:'shards',room:room,level:offer.level")
+patch("return {level:next,cost:next===2?5:12,rank:Math.max(base+(next===3?3:0),next===2?3:8),name:citadelRenovations[room][next-2]};","var offer=VkachNewAwakening.roomOffer(room,next);return offer?{...offer,name:citadelRenovations[room][next-2]}:null;")
+
 patch("'Построено: '+offer.name+'. Потрачено эссенций: '","'Построено: '+offer.name+'. Потрачено осколков: '")
 patch("'Эссенция Бездны: '+essence+'. Ядра души сохранены для «Воспоминаний».'","'Осколки судьбы: '+essence+'. Только игровые улучшения.'")
 patch("+' ЭССЕНЦИЙ'", "+' ОСКОЛКОВ'")
