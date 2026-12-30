@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {encodeProfile,decodeProfile,writeProfile} from '../cloud/awakening-candidate/gateway.mjs';
+const owner={uid:'fixture',edition:'original-awakening'},personal={uid:'fixture',edition:'personal'},foreign={uid:'other',edition:'original-awakening'};
+const profile=(epoch,revision,docs={})=>({edition:'original',owner:'fixture',epoch,revision,docs});
+let vault={control:{epoch:'new'},active:profile('new',4),archives:{old:profile('old',3,{'journal/fixture':{body:'synthetic'}})}};
+const store={transact:async(uid,update)=>{assert.equal(uid,'fixture');const next=update(structuredClone(vault));vault=next;return structuredClone(next);}};
+const packet=encodeProfile(profile('new',5,{'days/fixture':{done:true}}));
+assert.deepEqual(decodeProfile(owner,packet),profile('new',5,{'days/fixture':{done:true}}));
+await assert.rejects(writeProfile(personal,packet,4,store));await assert.rejects(writeProfile(foreign,packet,4,store));
+await assert.rejects(writeProfile(owner,{...packet,body:packet.body+' '},4,store));
+await assert.rejects(writeProfile(owner,{...encodeProfile(profile('old',5)),epoch:'new'},4,store));
+await assert.rejects(writeProfile(owner,encodeProfile(profile('old',5)),4,store));
+await assert.rejects(writeProfile(owner,encodeProfile(profile('new',9)),4,store));
+const oldArchive=structuredClone(vault.archives);await writeProfile(owner,packet,4,store);assert.equal(vault.active.revision,5);assert.deepEqual(vault.archives,oldArchive);
+await assert.rejects(writeProfile(owner,packet,4,store));assert.equal(vault.active.revision,5);
+console.log('PASS trusted gateway core: owner/edition, canonical digest, embedded epoch, atomic compare-and-swap and retained archive');

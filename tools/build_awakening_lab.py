@@ -8,14 +8,14 @@ root=Path(__file__).resolve().parents[1]; out=root/'awakening-lab'; src=root/'sr
 subprocess.run([sys.executable,'build.py','--test'],cwd=root,check=True,stdout=subprocess.DEVNULL)
 if out.exists(): shutil.rmtree(out)
 shutil.copytree(root/'android-test',out)
-for name in ['new-awakening.js','new-awakening-lab.js']:
+for name in ['new-awakening.js','new-awakening-reset.js','new-awakening-lab.js']:
     shutil.copy(src/name,out/name)
 page=out/'index.html'; g=page.read_text();
 def patch(old,new):
     global g
     if g.count(old)!=1: raise RuntimeError(f'Expected exactly one patch anchor: {old[:120]} ({g.count(old)})')
     g=g.replace(old,new,1)
-patch('<script src="localdb.js"></script>','<script src="localdb.js"></script><script src="new-awakening.js"></script><script src="new-awakening-lab.js"></script>')
+patch('<script src="localdb.js"></script>','<script src="localdb.js"></script><script src="new-awakening.js"></script><script src="new-awakening-reset.js"></script><script src="new-awakening-lab.js"></script>')
 patch("  function activeIdx(k) {", "  function activeIdx(k) { return []; /* laboratory disables legacy daily rules */ }\n  function oldActiveIdx(k) {")
 patch('  function trialOf(k) {','  function trialOf(k) { return null; }\n  function oldTrialOf(k) {')
 patch('    lastGI = GI;\n    Object.keys(GI.pts)', '    lastGI = GI;\n    if(window.VkachAwakeningLab)return VkachAwakeningLab.economy();\n    Object.keys(GI.pts)')
@@ -72,12 +72,22 @@ g=g.replace("line+=' '+(current.done===current.total?'Все основные з
 g=g.replace("text='Летопись недели: английский '+engWeek(mk)+' / 7, питание '+kcalWeek(mk)+' / 7. Взвешивание и шаги — в хронике.';", "text='Архив хранит события твоего пути. Личный дневник открывается отдельно.';")
 g=g.replace("text='Книга дня: '+done+' / '+idx.length+' основных дел. Отмечай выполненное в заданиях Заклятия.';", "text='Здесь можно свериться с сегодняшним ритмом и вечерними ритуалами.';")
 g=g.replace("status.textContent=p?'Ядра души '+p.avail+' · Эссенция '+abyssBalance(S.abyss):", "status.textContent=p?'Осколки судьбы: '+p.avail:")
+# Make the room panels read the same new state instead of legacy English, smoking and calorie quotas.
+patch('  function roomRituals(history){','  function roomRituals(history){ if(window.VkachAwakeningLab)return VkachAwakeningLab.roomRituals(history);')
+patch('  function roomProjectTasks(){','  function roomProjectTasks(){ if(window.VkachAwakeningLab)return VkachAwakeningLab.roomTasks();')
+patch('  function roomFinanceGoals(){','  function roomFinanceGoals(){ if(window.VkachAwakeningLab)return VkachAwakeningLab.roomSavings();')
+patch('    toggleRitual:function(index){','    toggleRitual:function(index){ if(window.VkachAwakeningLab)return VkachAwakeningLab.toggleRoomRitual(index);')
+patch("      var day=dkey(new Date()),goal=forgeGoal('goal-study');", "      var day=dkey(new Date()),goal=forgeGoal('goal-study');if(window.VkachAwakeningLab){var profile=VkachAwakeningLab.state();return {goal:'Путь Знаний',task:profile?.phases.reading?'Сегодня прочитано: '+VkachNewAwakening.plan(profile,day).readingPages+' стр.':'Чтение откроется после адаптации и твоего согласия.'};}")
+patch("      var item=S.days[date],value=null,approximate=false;", "      var item=S.days[date],value=null,approximate=false;if(window.VkachAwakeningLab&&['activity','habits','tasks','aspects','smoking'].includes(metric)){value=VkachAwakeningLab.roomValue(metric,date);return Number.isFinite(value)?[{date:date,value:value,approximate:false}]:[];}")
+patch('  function toggleQ(i) {','  function toggleQ(i) { if(window.VkachAwakeningLab)return;')
+patch('  function setTier(i, key, m) {','  function setTier(i, key, m) { if(window.VkachAwakeningLab)return;')
+g=g.replace("$('quest-progress').textContent=idx.filter(function(i){return !!(record.q||[])[i];}).length+' / '+idx.length;", "$('quest-progress').textContent='Сегодня';")
 # Rename old navigation to the in-game wallet. Old controls remain inert because
 # legacy game listeners still reference their IDs; they cannot be clicked.
 g=g.replace('Воспоминания','Казна').replace('ВОСПОМИНАНИЯ','КАЗНА').replace("['shop','Память']","['shop','Казна']")
 g=g.replace('Ядра души','Осколки судьбы').replace('ЯДРА ДУШИ','ОСКОЛКИ СУДЬБЫ')
 g=g.replace('Эссенция Бездны','Осколки судьбы')
-css='''<style>.na-legacy,#hg,#chains-settings-open,#chains-goal,#chains-profile,#chains-daily,#diet-sum,#diet-sum+.note,#citadel-trial,#citadel-daily-list,#citadel-weekly-list,#citadel-weekly-count{display:none!important}.na-panel{padding:10px 0;color:#e1d6e8;font:15px system-ui}.na-panel h3{margin:8px 0 10px;font:20px Georgia,serif;color:#e7cca8}.na-group{border:1px solid #604b74;border-radius:12px;padding:10px;margin:10px 0;background:#20192a}.na-group summary{font-weight:600;color:#cdb4e6;padding:6px;cursor:pointer}.na-button{color:inherit;background:#291e36;border:1px solid #785f91;border-radius:8px;padding:9px 12px;min-height:44px;font:inherit;margin:3px}.na-button[aria-pressed=true]{color:#ccedc8;border-color:#94bd8e;background:#283b32}.na-full{display:block;width:100%;text-align:left}.na-panel label{display:block;margin:10px 0;color:#cdbbd6}.na-panel input,.na-panel textarea{width:100%;font:inherit;background:#21182c;border:1px solid #6c5485;color:#f0e5f4;border-radius:8px;padding:10px;box-sizing:border-box}.na-panel select{width:100%;font:inherit;background:#21182c;color:#f0e5f4;border:1px solid #6c5485;border-radius:8px;padding:10px}.na-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center}.na-calendar .na-button{min-width:0;padding:4px 1px;margin:0;font-size:12px}.na-calendar span{font-size:12px;padding:4px}.na-panel textarea{min-height:155px;resize:vertical}.na-row{display:flex;flex-wrap:wrap;gap:3px}.na-muted{font-size:13px;color:#c7b5cf;line-height:1.55}.na-clock{text-align:center;border:1px solid #765999;background:radial-gradient(ellipse,#4a3265,#17121f);font-size:44px;border-radius:18px;padding:28px;font-variant-numeric:tabular-nums}.na-status{color:#e5ba9f;padding:5px}</style>'''
+css='''<style>.na-legacy,#room-reminders,#hg,#chains-settings-open,#chains-goal,#chains-profile,#chains-daily,#diet-sum,#diet-sum+.note,#citadel-trial,#citadel-daily-list,#citadel-weekly-list,#citadel-weekly-count{display:none!important}.na-panel{padding:10px 0;color:#e1d6e8;font:15px system-ui}.na-panel h3{margin:8px 0 10px;font:20px Georgia,serif;color:#e7cca8}.na-group{border:1px solid #604b74;border-radius:12px;padding:10px;margin:10px 0;background:#20192a}.na-group summary{font-weight:600;color:#cdb4e6;padding:6px;cursor:pointer}.na-button{color:inherit;background:#291e36;border:1px solid #785f91;border-radius:8px;padding:9px 12px;min-height:44px;font:inherit;margin:3px}.na-button[aria-pressed=true]{color:#ccedc8;border-color:#94bd8e;background:#283b32}.na-full{display:block;width:100%;text-align:left}.na-panel label{display:block;margin:10px 0;color:#cdbbd6}.na-panel input,.na-panel textarea{width:100%;font:inherit;background:#21182c;border:1px solid #6c5485;color:#f0e5f4;border-radius:8px;padding:10px;box-sizing:border-box}.na-panel select{width:100%;font:inherit;background:#21182c;color:#f0e5f4;border:1px solid #6c5485;border-radius:8px;padding:10px}.na-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center}.na-calendar .na-button{min-width:0;padding:4px 1px;margin:0;font-size:12px}.na-calendar span{font-size:12px;padding:4px}.na-panel textarea{min-height:155px;resize:vertical}.na-row{display:flex;flex-wrap:wrap;gap:3px}.na-muted{font-size:13px;color:#c7b5cf;line-height:1.55}.na-clock{text-align:center;border:1px solid #765999;background:radial-gradient(ellipse,#4a3265,#17121f);font-size:44px;border-radius:18px;padding:28px;font-variant-numeric:tabular-nums}.na-status{color:#e5ba9f;padding:5px}</style>'''
 patch('</head>',css+'</head>')
 g=g.replace('ТЕСТОВАЯ ВЕРСИЯ · Отдельные сохранения','ЛАБОРАТОРИЯ НОВОГО ПРОБУЖДЕНИЯ · Только синтетика')
 # Guard before all app scripts. If mistakenly opened remotely, replace document
@@ -110,5 +120,10 @@ food_code=food_code.replace("""      if (view.kcal != null) {
         total.append(element('p', (rest >= 0 ? 'Осталось ' : 'Сверх цели ') + estimate + format.format(Math.abs(rest)) + ' ккал'));""", """      if (view.kcal != null) {
         total.append(element('p', 'Это информационная запись, не оценка дня.'));""")
 food_ui.write_text(food_code)
-sw=out/'sw.js';s=sw.read_text().replace("'plan-shell-'","'plan-awakening-lab-shell-'");s=s.replace('var SHELL = [','var SHELL = ["new-awakening.js", "new-awakening-lab.js", ');digest=hashlib.sha256((g+''.join((out/n).read_text() for n in ['new-awakening.js','new-awakening-lab.js','config.js','localdb.js','food-ui.js'])).encode()).hexdigest()[:10];s=re.sub(r"var VERSION = '[^']+';",f"var VERSION = '{digest}';",s,count=1);sw.write_text(s)
+# Lab-only room UI removes the old smoking chart and consecutive-day pressure.
+room_ui=out/'room-workspace.js';room_code=room_ui.read_text()
+room_code=room_code.replace(", ['smoking', 'Разрыв оков', 'сиг.']", "")
+room_code=room_code.replace("heading.append(node('strong',item.label),node('p','Серия: ' + item.streak + ' дн.','hint'));","heading.append(node('strong',item.label));")
+room_ui.write_text(room_code)
+sw=out/'sw.js';s=sw.read_text().replace("'plan-shell-'","'plan-awakening-lab-shell-'");s=s.replace('var SHELL = [','var SHELL = ["new-awakening.js", "new-awakening-reset.js", "new-awakening-lab.js", ');digest=hashlib.sha256((g+''.join((out/n).read_text() for n in ['new-awakening.js','new-awakening-reset.js','new-awakening-lab.js','config.js','localdb.js','food-ui.js','room-workspace.js'])).encode()).hexdigest()[:10];s=re.sub(r"var VERSION = '[^']+';",f"var VERSION = '{digest}';",s,count=1);sw.write_text(s)
 print('Built test-only awakening-lab; serve only from fresh localhost origin; no docs changes.')

@@ -26,6 +26,15 @@
  function tab(t){activeTab=t;editId=null;renderKey='';render('today',true);}
  function host(id){if(panels[id])return panels[id];const target=document.getElementById(id);if(!target)return null;Array.from(target.children).forEach(n=>{n.classList.add('na-legacy');n.inert=true;});const p=make('div',null,target);p.className='na-panel';panels[id]=p;return p;}
  function end(p){make('div',null,p).className='na-status';}
+ async function resetRehearsal(){
+   const R=window.VkachAwakeningReset,old={edition:'original',owner:'fixture-only',epoch:'fixture-old',revision:4,docs:{'days/fixture':{d:{done:true},u:1},'journal/fixture':{d:{body:'synthetic only'},u:2}}};
+   const saved=await R.archive(old),restored=await R.verify(saved),newProfile=A.profile({epoch:'fixture-new',startDay:'2027-01-02',gymEarliest:'2027-02-01',stepGoal:1000,stepCeiling:7000});
+   const initialDocs={[PATH]:{d:newProfile,u:3}},vault={active:old,archives:{}};
+   const rotated=await R.rotate(vault,saved,{newEpoch:'fixture-new',initialDocs,confirmed:true});
+   const inspection=await R.restoreToSandbox(rotated,'fixture-old','fixture-only');
+   if(JSON.stringify(restored)!==JSON.stringify(old)||!inspection.readOnly||R.accepts(rotated.active,old)||Object.keys(rotated.active.docs).length!==1||A.economy(newProfile).earned!==0)throw Error('rehearsal failed');
+   return true;
+ }
  function todayPanel(p,profile){
   title(p,A.phaseLabel(profile,date()));text(p,date()+' · '+modes[profile.mode]);const nav=row(p);for(const [id,label] of [['today','Сегодня'],['meditation','Тишина'],['journal','Дневник'],['balance','Равновесие'],['books','Книги'],['workouts','Тренировки'],['seals','Печати']])button(nav,label,()=>tab(id),activeTab===id);
   if(activeTab==='today'){
@@ -40,6 +49,7 @@
    title(p,'Режим дня');const m=row(p);for(const [id,label] of Object.entries(modes))button(m,label,()=>event('mode',{value:id}),profile.mode===id);
    for(const [id,label] of [['reading','Путь Знаний'],['gym','Пробуждение Силы']]){title(p,label);if(profile.phases[id])text(p,'Открыто добровольно');else if(A.eligible(profile,id,date())){button(p,'Начать',()=>event('activate',{kind:id,confirmed:true}));button(p,'Отложить на неделю',()=>event('phase-defer',{kind:id,days:7}));button(p,'Продлить адаптацию',()=>event('phase-defer',{kind:id,days:14}));}else text(p,'Не требуется сейчас');}
    const next=A.nextStep(profile,date());if(next!==null)button(p,'Принять новый ориентир '+next,()=>event('step-goal',{amount:next,confirmed:true}));const i=field(p,'Облегчить ориентир шагов',profile.stepGoal,'number');button(p,'Сохранить',()=>event('step-goal',{amount:Number(i.value)}));
+   const reset=group(p,'reset-rehearsal','Проверка нового старта');text(reset,'Только искусственный пример. Активные записи не читаются, не изменяются и не удаляются.');const result=text(reset,'');button(reset,'Проверить резервную копию и новое начало',async()=>{await resetRehearsal();result.textContent='Копия проверена · восстановление из архива проверено · старое поколение отвергнуто.';});
    title(p,'Личные напоминания');text(p,'По умолчанию выключены. Показываются в разделе «Сегодня», когда приложение открыто.');for(const [key,label] of Object.entries(reminderNames))button(p,label,()=>event('reminder',{key,enabled:!profile.reminders[key]}),!!profile.reminders[key]);
   }else if(activeTab==='meditation'){
    title(p,'Тишина Разума');text(p,(profile.meditationTarget??300)/60+' мин — личный ориентир. Завершить можно раньше.');const target=field(p,'Продолжительность (мин.)',(profile.meditationTarget??300)/60,'number');button(p,'Сохранить ориентир',()=>event('meditation-target',{seconds:Number(target.value)*60}));const output=make('div','00:00',p);output.className='na-clock';const controls=row(p);button(controls,'Старт',()=>timerAction('start'));button(controls,'Пауза',()=>timerAction('pause'));button(controls,'Продолжить',()=>timerAction('resume'));button(controls,'Завершить',()=>timerAction('finish'));const tick=()=>{const t=state()?.timer?.state,sec=t?A.elapsed(t,Date.now()):0;output.textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');};tick();timerTick=setInterval(tick,250);text(p,'Фактически сегодня: '+(profile.days[date()]?.meditationSeconds??0)+' сек.');
@@ -68,6 +78,11 @@
   }else if(activeTab==='workouts'){
    title(p,'Движение по готовности');text(p,'Записывай фактическую нагрузку. Можно изменить дни, облегчить или пропустить занятие.');
    const labels={'chair-squat':'Приседание до стула','wall-pushup':'Отжимания от стены','supported-pushup':'Отжимания от высокой опоры','gentle-core':'Щадящее упражнение для кора','other':'Другое движение'};
+   const focusLabels={technique:'Поработать над техникой',reps:'Обсудить количество повторений',variation:'Выбрать другой вариант',set:'Обсудить дополнительный подход'};
+   const focus=group(p,'exercise-focus','Мягкая прогрессия');
+   if(profile.exerciseFocus){text(focus,labels[profile.exerciseFocus.exercise]+' · '+focusLabels[profile.exerciseFocus.focus]);text(focus,'Только одно направление. Не нужно повышать объём автоматически.');for(const [result,label] of [['keep','Закрепить и завершить'],['ease','Облегчить'],['defer','Отложить']])button(focus,label,()=>event('exercise-focus-close',{result}));}
+   else{const choices=A.exerciseProposal(profile,date());if(choices.length){text(focus,'Если готов, выбери одно упражнение и одно направление. Можно ничего не менять.');const exercise=make('select',null,make('label','Упражнение для прогрессии',focus));for(const kind of choices){const opt=make('option',labels[kind],exercise);opt.value=kind;}const direction=make('select',null,make('label','Направление прогрессии',focus));for(const [key,label] of Object.entries(focusLabels)){const opt=make('option',label,direction);opt.value=key;}button(focus,'Принять предложение',()=>event('exercise-focus',{exercise:exercise.value,focus:direction.value,confirmed:true}));button(focus,'Не сейчас',()=>event('exercise-defer'));}
+   else text(focus,'Пока нет необходимости повышать нагрузку.');}
    const days=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
    for(const kind of profile.phases.gym?['home','gym']:['home']){text(p,kind==='home'?'Дни домашних занятий':'Дни зала (не более двух)');const selected=new Set(kind==='gym'?(profile.gymDays??[]):(profile.workoutDays??[2,5])),schedule=row(p);
    for(let i=0;i<7;i++)button(schedule,days[i],()=>{const next=new Set(selected);if(next.has(i))next.delete(i);else if(next.size<2)next.add(i);else throw Error('Выбери не более двух дней');return event('workout-days',{kind,days:[...next]});},selected.has(i));}
@@ -87,6 +102,11 @@
    for(const archived of [false,true]){if(archived)title(p,'Архив');for(const [id,task] of Object.entries(prof.weeklyDefs||{}).filter(([,t])=>!!t.archived===archived)){const card=group(p,'weekly-'+id,task.title);if(!archived)button(card,w[id]?'Выполнено':'Отметить выполнение',()=>event('weekly',{id,done:!w[id]}),!!w[id]);const name=field(card,'Название задания',task.title);button(card,'Сохранить название',()=>event('weekly-definition',{id,title:name.value,archived}));button(card,archived?'Восстановить':'Архивировать',()=>event('weekly-definition',{id,title:task.title,archived:!archived}));}}
    text(p,'Неделя доступна с первого дня; ничего наверстывать не нужно.');
  }
+ function roomRituals(history){const p=state();if(!p)return [];const plan=A.plan(p,date());return [...plan.morning,...plan.evening].filter(k=>k!=='journal').map(k=>({id:k,label:names[k],done:!!p.days[date()]?.rituals[k],streak:0,history:Object.fromEntries(history.map(d=>[d,d<p.startDay?null:!!p.days[d]?.rituals[k]]))}));}
+ function toggleRoomRitual(id){const p=state();if(!p||!Object.hasOwn(names,id))return;return event('ritual',{key:id,done:!p.days[date()]?.rituals[id]});}
+ function roomTasks(){const p=state();if(!p)return [];const d=date(),plan=A.plan(p,d),r=p.days[d],w=p.weeks[A.week(d)]||{};return [...plan.morning,...plan.evening].map(k=>({id:k,label:k==='journal'?'Дневник Спящего':names[k],done:k==='journal'?plan.journalDone:!!r?.rituals[k]})).concat(Object.entries(weekTasks).map(([id,label])=>({id,label,done:id==='workout-review'?A.weeklyCount(p,A.week(d),'home')>=(p.workoutDays??[2,5]).length:!!w[id]})),Object.entries(p.weeklyDefs||{}).filter(([,t])=>!t.archived).map(([id,t])=>({id,label:t.title,done:!!w[id]})));}
+ function roomSavings(){const p=state();if(!p)return [];const f=finance();return ['Копилка · '+f.balance.toLocaleString('ru-RU')+' ₽'+(f.goal?' / '+f.goal.toLocaleString('ru-RU')+' ₽':'')];}
+ function roomValue(metric,d){const p=state(),r=p?.days[d];if(!p||d<p.startDay)return null;if(metric==='activity')return r?.steps??null;if(metric==='habits')return r?100*Object.values(r.rituals).filter(Boolean).length/6:null;if(metric==='aspects')return Object.values(p.seals).filter(x=>x===d).length||null;if(metric==='tasks'){if(!r&&!p.journalDays?.[d])return null;const n=6+1;return 100*(Object.values(r?.rituals||{}).filter(Boolean).length+(p.journalDays?.[d]?1:0))/n;}return null;}
  function weightData(prof){return Object.fromEntries(records('weights').filter(w=>Number.isFinite(w.kg)&&typeof w.date==='string'&&w.date>=prof.startDay&&w.date<=date()).sort((a,b)=>(a.ts||0)-(b.ts||0)).map(w=>[w.date,w.kg]));}
  function meter(p,fraction,label){if(fraction==null)return;const m=make('progress',null,p);m.max=1;m.value=fraction;m.setAttribute('aria-label',label);text(p,Math.round(fraction*100)+'%');}
  function goalsPanel(p,prof){title(p,'Долгосрочный путь');
@@ -114,5 +134,5 @@
  function chronicleText(e){return e.kind==='start'?'День, когда Спящий решил пробудиться':e.kind==='journal'?'Есть личная запись':e.kind==='room'?'Улучшение Цитадели · ступень '+e.level:e.kind==='goal'?'Долгосрочная цель завершена':e.kind==='phase'?({reading:'Путь Знаний',gym:'Пробуждение Силы'}[e.key]||'Новая фаза'):sealNames[e.key]||'Печать Пробуждения';}
  function chronicle(){return state()?A.chronicle(state(),purchases()):[];}
 
- window.VkachAwakeningLab=Object.freeze({PATH,ensure,state,event,render,renderBody,updateFood,economy,tree,renderFinance,chronicle,chronicleText,achievementRows,treeRows,reconcileTree});
+ window.VkachAwakeningLab=Object.freeze({PATH,ensure,state,event,render,renderBody,updateFood,economy,tree,renderFinance,chronicle,chronicleText,achievementRows,treeRows,reconcileTree,roomRituals,toggleRoomRitual,roomTasks,roomSavings,roomValue,resetRehearsal});
 })();

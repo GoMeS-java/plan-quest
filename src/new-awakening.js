@@ -28,7 +28,7 @@
     integer(stepGoal,0,50000);integer(stepCeiling,stepGoal,50000);
     if(startWeight!==null)number(startWeight,1,1000);if(targetWeight!==null)number(targetWeight,1,1000);
     if(calorieBands!==null){number(calorieBands.low,1,100000);number(calorieBands.high,calorieBands.low,100000);}
-    return {schema:1,epoch,startDay,gymEarliest,stepGoal,stepCeiling,startWeight,targetWeight,calorieBands:copy(calorieBands),mode:'normal',readiness:null,phases:{reading:null,gym:null},days:{},weeks:{},weeklyDefs:{},deferredUntil:{},books:{},journal:{},journalDays:{},draft:null,weights:{},goals:{},checks:{},seals:{},earnedDays:{},reminders:{},growthEvidence:{},recoveryDays:{},workoutDays:[2,5],gymDays:[],meditationTarget:300,savingsGoal:null,history:[{kind:'start',day:startDay}],lastIncrease:null,lastActivation:null};
+    return {schema:1,epoch,startDay,gymEarliest,stepGoal,stepCeiling,startWeight,targetWeight,calorieBands:copy(calorieBands),mode:'normal',readiness:null,phases:{reading:null,gym:null},days:{},weeks:{},weeklyDefs:{},deferredUntil:{},books:{},journal:{},journalDays:{},draft:null,weights:{},goals:{},checks:{},seals:{},earnedDays:{},reminders:{},growthEvidence:{},recoveryDays:{},workoutDays:[2,5],gymDays:[],exerciseFocus:null,exerciseFocusHistory:[],exerciseDeferredUntil:null,meditationTarget:300,savingsGoal:null,history:[{kind:'start',day:startDay}],lastIncrease:null,lastActivation:null};
   }
   function active(p,day){if(dayNumber(day)<dayNumber(p.startDay))fail('before awakening');}
   function dayRow(p,d){active(p,d);return p.days[d]??(p.days[d]={rituals:{},steps:null,stepGoal:p.stepGoal,meditationSeconds:0,meditationTarget:p.meditationTarget??300,reading:{},workouts:{}});}
@@ -53,6 +53,22 @@
     if(!p.lastIncrease&&day.slice(0,7)===p.startDay.slice(0,7))return null;
     if(Object.entries(p.days).filter(([d,r])=>d<day&&dayNumber(day)-dayNumber(d)<=14&&r.steps!==null&&r.steps>=r.stepGoal).length<4)return null;
     return p.stepGoal<p.stepCeiling?Math.min(p.stepCeiling,p.stepGoal+1000):null;
+  }
+  function exerciseProposal(p,day){
+    active(p,day);
+    if(p.mode!=='normal'||!freshReadiness(p,day)||dayNumber(day)-dayNumber(p.startDay)<14||p.exerciseFocus||p.exerciseDeferredUntil&&day<p.exerciseDeferredUntil||p.lastActivation&&dayNumber(day)-dayNumber(p.lastActivation)<14)return [];
+    const marks=new Map();let hard=false;
+    for(const [d,row] of Object.entries(p.days)){
+      if(d>=day||dayNumber(day)-dayNumber(d)>14)continue;
+      for(const w of Object.values(row.workouts||{})){
+        if(w.type!=='home')continue;
+        if(w.effort==='hard')hard=true;
+        if(!['easy','normal'].includes(w.effort))continue;
+        for(const x of w.exercises||[]){if(x.kind==='other')continue;if(!marks.has(x.kind))marks.set(x.kind,new Set());marks.get(x.kind).add(d);}
+      }
+    }
+    if(hard)return [];
+    return [...marks].filter(([,dates])=>dates.size>=2).map(([kind])=>kind);
   }
   function apply(state,event){
     const p=copy(state), e=event, d=e.day;
@@ -85,6 +101,15 @@
         r.workouts[key]={type:e.kind,minutes:integer(e.minutes,1,600),notes:str(e.notes||'',1000),exercises:details,effort:e.effort??null};
         if(e.effort==='hard'){p.readiness='hard';p.mode='light';p.checks[d]='hard';}
         if(e.kind==='gym'&&Object.entries(p.days).filter(([day,row])=>day<=d&&Object.values(row.workouts).some(w=>w.type==='gym')).length>=2)seal(p,'strength',d);break;}
+      case 'exercise-focus':{
+        if(e.confirmed!==true||!exerciseProposal(p,d).includes(e.exercise)||!['technique','reps','variation','set'].includes(e.focus))fail('exercise change not ready');
+        p.exerciseFocus={exercise:e.exercise,focus:e.focus,day:d};p.lastActivation=d;break;}
+      case 'exercise-focus-close':{
+        if(!p.exerciseFocus||!['keep','ease','defer'].includes(e.result))fail('no active exercise focus');
+        p.exerciseFocusHistory??=[];p.exerciseFocusHistory.push({...p.exerciseFocus,ended:d,result:e.result});p.exerciseFocus=null;
+        if(e.result!=='keep')p.exerciseDeferredUntil=new Date((dayNumber(d)+7)*DAY).toISOString().slice(0,10);
+        if(e.result==='ease'){p.mode='light';p.readiness='hard';p.checks[d]='hard';}break;}
+      case 'exercise-defer':p.exerciseDeferredUntil=new Date((dayNumber(d)+7)*DAY).toISOString().slice(0,10);break;
       case 'workout-days':{
         if(!Array.isArray(e.days)||e.days.length>2||new Set(e.days).size!==e.days.length)fail('invalid schedule');
         if(e.kind==='gym'&&(!p.phases.gym||d<p.phases.gym))fail('gym unavailable');
@@ -269,5 +294,5 @@
   function weightTrend(p){const rows=Object.entries(p.weights).sort(([a],[b])=>a.localeCompare(b));if(!rows.length&&p.startWeight==null)return null;const latest=rows.at(-1),current=latest?.[1]??p.startWeight,anchor=latest?dayNumber(latest[0]):dayNumber(p.startDay),recent=rows.filter(([d])=>anchor-dayNumber(d)<=6),month=rows.filter(([d])=>anchor-dayNumber(d)<=30);return {current,fromStart:p.startWeight==null?null:current-p.startWeight,monthChange:month.length>1?current-month[0][1]:null,average:recent.length?recent.reduce((n,[,v])=>n+v,0)/recent.length:current,progress:p.startWeight!=null&&p.targetWeight!=null&&p.startWeight!==p.targetWeight?Math.min(1,Math.max(0,(current-p.startWeight)/(p.targetWeight-p.startWeight))):null};}
   function timer(state,action,now){number(now,0,Number.MAX_SAFE_INTEGER);const s=copy(state||{status:'idle',elapsed:0,since:null});if(action==='start'&&s.status==='idle'||action==='resume'&&s.status==='paused'){s.status='running';s.since=now;}else if(['pause','finish'].includes(action)&&s.status==='running'){s.elapsed+=Math.max(0,now-s.since);s.since=null;s.status=action==='pause'?'paused':'finished';}else if(action==='finish'&&s.status==='paused')s.status='finished';return s;}
   function elapsed(s,now){return Math.floor((s.elapsed+(s.status==='running'?Math.max(0,now-s.since):0))/1000);}
-  root.VkachNewAwakening=Object.freeze({phaseLabel,parseMealEstimate,weeklyCount,freshReadiness,profile,apply,eligible,nextStep,localDay,week,plan,journalList,rewards,economy,calorieBand,weightTrend,timer,elapsed,financeProjection,growth,chronicle,journalCalendar,reminderList,treeUnlocks});
+  root.VkachNewAwakening=Object.freeze({exerciseProposal,phaseLabel,parseMealEstimate,weeklyCount,freshReadiness,profile,apply,eligible,nextStep,localDay,week,plan,journalList,rewards,economy,calorieBand,weightTrend,timer,elapsed,financeProjection,growth,chronicle,journalCalendar,reminderList,treeUnlocks});
 })(typeof window==='undefined'?globalThis:window);
