@@ -43,6 +43,11 @@ function validateTransition(active,next){
       const retained=after[key]?.[id];if(key==='earnedDays'?!(typeof retained==='number'&&retained>=value):retained!==value)fail('earned receipt removed');
     }
   }
+  // The narrative uses only permanent behavior flags. A newer snapshot may add, never revoke them.
+  for(const [day,flags] of Object.entries(after.growthEvidence||{})){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day))||new Date(Date.parse(day)).toISOString().slice(0,10)!==day||day<after.startDay||!flags||Array.isArray(flags)||typeof flags!=='object'||Object.entries(flags).some(([key,value])=>!['body','will','mind','path','citadel'].includes(key)||value!==true))fail('invalid growth evidence');
+  }
+  for(const [day,flags] of Object.entries(before.growthEvidence||{}))for(const [key,value] of Object.entries(flags||{}))if(value===true&&after.growthEvidence?.[day]?.[key]!==true)fail('growth evidence removed');
   const old=active.docs[Ward.PATH]?.d,current=next.docs[Ward.PATH]?.d,outfit=next.docs['cfg/outfit']?.d;
   if(outfit&&!current)fail('wardrobe ledger required');
   if(old||current){

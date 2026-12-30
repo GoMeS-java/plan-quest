@@ -28,6 +28,7 @@
   for(const d of Object.keys(p.journalDays||{}))if(p.journalDays[d])action('journal',d);
   for(const [d,tasks] of Object.entries(p.weeks||{}))for(const [key,done] of Object.entries(tasks||{}))if(done&&validKey(key))action('weekly',d<p.startDay?p.startDay:d,key);
   for(const kind of ['food','weight','finance'])for(const d of new Set(logs[kind]||[]))action(kind,d);
+  for(const c of root.VkachAwakeningProgress?.story(p,today)||[])if(c.day)add('chapter:'+c.id,'chapter',c.day,c.title,c.room,{line:c.line,reply:c.reply});
   for(const [key,d] of Object.entries(p.seals||{}))if(own(sealNames,key))add('seal:'+key,'seal',d,sealNames[key],'throne');
   for(const [key,d] of Object.entries(p.phases||{}))if(d&&['reading','gym'].includes(key))add('phase:'+key,'phase',d,key==='reading'?'Путь Знаний':'Пробуждение Силы',key==='reading'?'archive':'forge');
   for(const e of p.history||[])if(e.kind==='goal'&&validKey(e.key))add('goal:'+e.key,'goal',e.day,'Дальний рубеж','throne');
@@ -47,7 +48,7 @@
   for(const [kind,rows] of [['realm',realm],['legend',legends],['fate',fate]])for(const e of rows)if(validKey(e.id))add(kind+':'+e.id,kind,e.day,typeof e.title==='string'?e.title.slice(0,100):'Открытие Заклятия',own(roomNames,e.room)?e.room:'throne');
   return [...new Map(out.map(e=>[e.id,e])).values()].sort((a,b)=>a.day.localeCompare(b.day)||a.id.localeCompare(b.id));
  }
- const PRIORITY={phase:0,rank:1,upgrade:2,room:3,floor:4,wardrobe:5,tree:6,seal:7,goal:8,realm:9,legend:10,fate:11,garment:12,collection:13,micro:14};
+ const PRIORITY={chapter:-1,phase:0,rank:1,upgrade:2,room:3,floor:4,wardrobe:5,tree:6,seal:7,goal:8,realm:9,legend:10,fate:11,garment:12,collection:13,micro:14};
  function observe(previous,epoch,events,today){
   const fresh=!previous||previous.epoch!==epoch||previous.version!==1||!previous.seen||typeof previous.seen!=='object';
   const seen=Object.assign(Object.create(null),fresh?{}:previous.seen),added=[];
@@ -56,6 +57,7 @@
  }
  function scenes(e){
   const make=(id,duration,line,room=e.room,extra={})=>({id,duration,speaker:e.title,line,room,...extra});
+  if(e.kind==='chapter')return [make('mirror',6500,e.line,null),make(e.id==='chapter:self-trust'?'moment-reconcile':'moment-rank',6500,e.reply,null),make('moment-restored',7000,'Твоя история продолжается в реальных делах.')];
   if(e.kind==='micro')return [make('moment-'+e.pose,3000,e.line)];
   if(e.kind==='upgrade')return [make('moment-build',5000,'Спящий возвращает комнате прежнюю жизнь.',e.room,{level:e.level-1}),make('moment-restored',5000,'Камень хранит результат твоих усилий.',e.room,{level:e.level})];
   if(e.kind==='room'||e.kind==='floor')return [make('moment-door',4500,'Печать на древних вратах рассыпается.'),make('moment-restored',5500,'Стены встречают Спящего. Новый путь открыт.')];

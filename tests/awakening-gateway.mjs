@@ -29,6 +29,8 @@ p=A.apply(p,{epoch:p.epoch,day:'2027-01-16',type:'check',value:'normal'});
 p=A.apply(p,{epoch:p.epoch,day:'2027-01-16',type:'ritual',key:'wash',done:true});
 const earned=W.reconcile(p,'2027-01-16',starter);assert.equal(earned.stage,2);
 await write(6,docs(p,earned,{...W.DEFAULT,top:'knit_beige'}));
+await assert.rejects(write(7,docs({...p,growthEvidence:{}},earned,{...W.DEFAULT,top:'knit_beige'})),/growth evidence removed/);
+await assert.rejects(write(7,docs({...p,growthEvidence:{...p.growthEvidence,'2027-01-17':{income:true}}},earned,{...W.DEFAULT,top:'knit_beige'})),/growth evidence/);
 await assert.rejects(write(7,docs(p,starter,W.DEFAULT)),/wardrobe stage removed/);
 await assert.rejects(write(7,docs(p,earned,{...W.DEFAULT,outer:'aw_royal'})),/locked outfit/);
 console.log('PASS candidate gateway wardrobe: rejects unearned tier, locked outfit, missing or revoked receipts; accepts earned outfit');

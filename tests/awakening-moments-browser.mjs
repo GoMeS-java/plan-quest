@@ -8,7 +8,7 @@ try {
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));await page.goto('http://127.0.0.1:'+server.address().port+'/');
  await page.waitForFunction(()=>window.VkachAwakeningLab?.state()&&localStorage.getItem('plan.awakening-lab.moments.v1'));await page.waitForFunction(()=>VkachAwakeningMomentsLab.mode()==='all');
  await page.evaluate(()=>window.__citadelShell.openSystem('today','Сегодня'));const section=page.locator('#today .na-panel');await section.getByRole('button',{name:'Умыться',exact:true}).click();
- const micro=page.locator('.ap-micro'),scene=page.locator('#awakening-prologue');await micro.waitFor();assert.equal(await micro.getAttribute('data-moment'),await page.evaluate(()=> 'action:ritual:'+VkachNewAwakening.localDay()+':wash'));assert.equal(await scene.count(),0);
+ const micro=page.locator('.ap-micro'),scene=page.locator('#awakening-prologue');await scene.waitFor();assert.equal(await scene.locator('h2').textContent(),'Первый шаг');await scene.getByRole('button',{name:'Пропустить',exact:true}).click();await micro.waitFor();assert.equal(await micro.getAttribute('data-moment'),await page.evaluate(()=> 'action:ritual:'+VkachNewAwakening.localDay()+':wash'));assert.equal(await scene.count(),0);
  // A short moment doesn't lock ordinary interactions and doesn't add rewards.
  await micro.getByRole('button',{name:'Пропустить мгновение'}).click();await micro.waitFor({state:'detached'});
  const earned=await page.evaluate(()=>VkachAwakeningLab.economy().earned);

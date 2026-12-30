@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import '../src/new-awakening.js';
+import '../src/new-awakening-progress.js';
+const A=globalThis.VkachNewAwakening,P=globalThis.VkachAwakeningProgress;
+const fresh=()=>A.profile({epoch:'fixture',startDay:'2027-01-02',gymEarliest:'2027-02-01',stepGoal:1000,startWeight:90,targetWeight:80});
+const day=i=>new Date(Date.parse('2027-01-02')+86400000*i).toISOString().slice(0,10);
+const ev=(p,d,type,extra)=>A.apply(p,{epoch:p.epoch,day:d,type,...extra});
+let p=fresh();
+assert.equal(P.weights(p,day(8)).current,null);
+const records=[{date:day(0),kg:90,ts:1},{date:day(6),kg:87,ts:1},{date:day(6),kg:88,ts:2},{date:day(8),kg:89,ts:1},{date:day(9),kg:2},{date:'2027-02-30',kg:1},{date:'2027-01-01',kg:1}];
+const w=P.weights(p,day(8),records);assert.equal(w.current,89);assert.equal(w.mean,88.5);assert.equal(w.change,-1);assert.equal(w.month,-1);assert.equal(w.progress,0.1);assert.equal(w.points.length,3);
+assert.equal(P.weights(p,day(40),records.slice(0,4)).stale,true);
+assert(P.story(p,day(200)).every(c=>!c.day));p=ev(p,day(0),'weight',{amount:80});assert(P.story(p,day(200)).every(c=>!c.day));assert.equal(A.economy(p).earned,0);
+p=ev(p,day(0),'ritual',{key:'wash',done:true});assert.equal(P.story(p,day(0))[0].day,day(0));
+p=ev(p,day(0),'ritual',{key:'wash',done:false});assert.equal(P.story(p,day(0))[0].day,day(0));
+p=ev(p,day(1),'mode',{value:'recovery'});assert.equal(P.story(p,day(200))[0].day,day(0));
+for(let i=0;i<60;i++){let d=day(i*2);p=ev(p,d,'ritual',{key:'wash',done:true});p=ev(p,d,'steps',{amount:100});p=ev(p,d,'meditation',{id:'m'+i,seconds:60});if(i===7)p=ev(p,d,'check',{value:'normal'});}
+assert(p.seals['first-breath']);assert(p.seals.foundation);
+const before=JSON.stringify(p),coins=A.economy(p).earned;const story=P.story(p,day(120));assert(story.every(c=>c.day));assert.equal(story.at(-1).day,day(118));
+const stats=P.project(p,day(120),records,{food:[day(116),day(116),day(119)]});assert.equal(stats.week.active,3);assert.equal(stats.week.food,2);assert.equal(stats.week.stepMean,100);assert.equal(stats.week.meditation,180);assert.equal(JSON.stringify(p),before);assert.equal(A.economy(p).earned,coins);
+console.log('PASS private progress: actual dated weights, latest-per-day, rolling mean, no weight or calendar story gates, cumulative real activity, privacy and no extra rewards');
