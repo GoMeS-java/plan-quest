@@ -28,23 +28,24 @@
     integer(stepGoal,0,50000);integer(stepCeiling,stepGoal,50000);
     if(startWeight!==null)number(startWeight,1,1000);if(targetWeight!==null)number(targetWeight,1,1000);
     if(calorieBands!==null){number(calorieBands.low,1,100000);number(calorieBands.high,calorieBands.low,100000);}
-    return {schema:1,epoch,startDay,gymEarliest,stepGoal,stepCeiling,startWeight,targetWeight,calorieBands:copy(calorieBands),mode:'normal',readiness:null,phases:{reading:null,gym:null},days:{},weeks:{},weeklyDefs:{},deferredUntil:{},books:{},journal:{},journalDays:{},draft:null,weights:{},goals:{},checks:{},seals:{},earnedDays:{},reminders:{},growthEvidence:{},recoveryDays:{},workoutDays:[2,5],savingsGoal:null,history:[{kind:'start',day:startDay}],lastIncrease:null,lastActivation:null};
+    return {schema:1,epoch,startDay,gymEarliest,stepGoal,stepCeiling,startWeight,targetWeight,calorieBands:copy(calorieBands),mode:'normal',readiness:null,phases:{reading:null,gym:null},days:{},weeks:{},weeklyDefs:{},deferredUntil:{},books:{},journal:{},journalDays:{},draft:null,weights:{},goals:{},checks:{},seals:{},earnedDays:{},reminders:{},growthEvidence:{},recoveryDays:{},workoutDays:[2,5],gymDays:[],meditationTarget:300,savingsGoal:null,history:[{kind:'start',day:startDay}],lastIncrease:null,lastActivation:null};
   }
   function active(p,day){if(dayNumber(day)<dayNumber(p.startDay))fail('before awakening');}
-  function dayRow(p,d){active(p,d);return p.days[d]??(p.days[d]={rituals:{},steps:null,stepGoal:p.stepGoal,meditationSeconds:0,reading:{},workouts:{}});}
+  function dayRow(p,d){active(p,d);return p.days[d]??(p.days[d]={rituals:{},steps:null,stepGoal:p.stepGoal,meditationSeconds:0,meditationTarget:p.meditationTarget??300,reading:{},workouts:{}});}
   function seal(p,key,day){if(!own(p.seals,key)){p.seals[key]=day;p.history.push({kind:'seal',key,day});}}
-  function weeklyCount(p,w,type){return Object.entries(p.days).filter(([d])=>week(d)===w).reduce((n,[,row])=>n+Object.values(row.workouts).filter(x=>x.type===type).length,0);}
+  function weeklyCount(p,w,type){return Object.entries(p.days).filter(([d,row])=>week(d)===w&&Object.values(row.workouts).some(x=>x.type===type)).length;}
+  function freshReadiness(p,day){const latest=Object.keys(p.checks).filter(d=>d<=day).sort().at(-1);return !!latest&&dayNumber(day)-dayNumber(latest)<=7&&p.checks[latest]==='easy'&&p.readiness==='easy';}
   function eligible(p,kind,day){
     active(p,day);if(!['reading','gym'].includes(kind))fail('unknown phase');
     if(p.phases[kind]||(p.deferredUntil?.[kind]&&day<p.deferredUntil[kind]))return false;
-    if(dayNumber(day)-dayNumber(p.startDay)<14||p.mode!=='normal'||p.readiness!=='easy')return false;
+    if(dayNumber(day)-dayNumber(p.startDay)<14||p.mode!=='normal'||!freshReadiness(p,day))return false;
     if(p.lastActivation&&dayNumber(day)-dayNumber(p.lastActivation)<14)return false;
     if(kind==='gym'&&day<p.gymEarliest)return false;
     // An observed rhythm, not perfection: voluntary marks on at least four distinct days.
     return Object.entries(p.days).filter(([d,r])=>d<day&&dayNumber(day)-dayNumber(d)<=14&&Object.values(r.rituals).some(Boolean)).length>=4;
   }
   function nextStep(p,day){
-    active(p,day);if(p.mode!=='normal'||p.readiness!=='easy'||dayNumber(day)-dayNumber(p.startDay)<14)return null;
+    active(p,day);if(p.mode!=='normal'||!freshReadiness(p,day)||dayNumber(day)-dayNumber(p.startDay)<14)return null;
     if(p.lastActivation&&dayNumber(day)-dayNumber(p.lastActivation)<14)return null;
     if(p.lastIncrease&&day.slice(0,7)<=p.lastIncrease.slice(0,7))return null;
     const monthIndex=x=>Number(x.slice(0,4))*12+Number(x.slice(5,7));
@@ -74,7 +75,7 @@
       case 'step-goal':{
         const v=integer(e.amount,0,p.stepCeiling),proposal=nextStep(p,d);
         if(v>p.stepGoal&&(e.confirmed!==true||v!==proposal))fail('increase not ready');
-        if(v>p.stepGoal){p.lastIncrease=d;p.lastActivation=d;}p.stepGoal=v;break;}
+        if(v>p.stepGoal){p.lastIncrease=d;p.lastActivation=d;}p.stepGoal=v;if(p.days[d])p.days[d].stepGoal=v;break;}
       case 'workout':{
         const r=dayRow(p,d),key=id(e.id);if(own(r.workouts,key))break;
         if(!['home','gym'].includes(e.kind)||e.kind==='gym'&&(!p.phases.gym||d<p.phases.gym))fail('workout unavailable');
@@ -86,7 +87,10 @@
         if(e.kind==='gym'&&Object.entries(p.days).filter(([day,row])=>day<=d&&Object.values(row.workouts).some(w=>w.type==='gym')).length>=2)seal(p,'strength',d);break;}
       case 'workout-days':{
         if(!Array.isArray(e.days)||e.days.length>2||new Set(e.days).size!==e.days.length)fail('invalid schedule');
-        p.workoutDays=e.days.map(x=>integer(x,0,6));break;}
+        if(e.kind==='gym'&&(!p.phases.gym||d<p.phases.gym))fail('gym unavailable');
+        if(e.kind!=null&&!['home','gym'].includes(e.kind))fail('unknown workout kind');
+        p[e.kind==='gym'?'gymDays':'workoutDays']=e.days.map(x=>integer(x,0,6));break;}
+      case 'meditation-target':p.meditationTarget=integer(e.seconds,60,3600);if(p.days[d])p.days[d].meditationTarget=p.meditationTarget;break;
       case 'savings-goal':p.savingsGoal=e.amount==null?null:number(e.amount,1,1e12);break;
       case 'meditation':{
         // A session receipt replaces, never adds, on duplicate delivery.
@@ -109,11 +113,20 @@
       case 'book':{
         if(!p.phases.reading||d<p.phases.reading)fail('reading not active');
         const key=id(e.id);if(own(p.books,key))break;const title=str(e.title,300).trim();if(!title)fail('book title required');
-        p.books[key]={title,author:str(e.author||'',300),total:e.total==null?null:integer(e.total,1,100000),page:0,finished:false};break;}
+        const total=e.total==null?null:integer(e.total,1,100000),page=integer(e.page??0,0,total??100000);
+        if(total!==null&&page===total)fail('book already finished');
+        p.books[key]={title,author:str(e.author||'',300),total,page,finished:false};break;}
+      case 'book-edit':{
+        const b=p.books[id(e.id)];if(!b)fail('unknown book');const title=str(e.title,300).trim();if(!title)fail('book title required');
+        b.title=title;b.author=str(e.author||'',300);b.total=e.total==null?null:integer(e.total,Math.max(1,b.page),100000);if(!b.finished&&b.total!==null&&b.page===b.total){if(!Object.values(p.days).some(row=>Object.values(row.reading).some(x=>x.book===e.id)))fail('book not ready');b.finished=true;seal(p,'first-book',d);}break;}
+      case 'book-finish':{
+        const key=id(e.id),b=p.books[key];if(!b)fail('unknown book');if(b.finished)break;
+        if(e.confirmed!==true||b.total!==null||!Object.values(p.days).some(row=>Object.values(row.reading).some(x=>x.book===key)))fail('book not ready');
+        b.finished=true;seal(p,'first-book',d);break;}
       case 'read':{
         if(!p.phases.reading||d<p.phases.reading)fail('reading not active');
         const key=id(e.id),b=p.books[key];if(!b)fail('unknown book');const row=dayRow(p,d),session=id(e.session);
-        if(own(row.reading,session))break;
+        if(own(row.reading,session))break;if(b.finished)fail('book completed');
         const amount=integer(e.pages,1,100000);if(b.total!==null&&b.page+amount>b.total)fail('above total');
         row.reading[session]={book:key,pages:amount};b.page+=amount;if(b.total!==null&&b.page===b.total){b.finished=true;seal(p,'first-book',d);}seal(p,'open-book',d);break;}
       case 'weight':p.weights[d]=number(e.amount,1,1000);break;
@@ -167,9 +180,17 @@
     // The test economy is a capped, nonnegative preview only; not wired into the live rank.
     const hygiene=Object.values(r.rituals).filter(Boolean).length;
     const reading=p.phases.reading&&day>=p.phases.reading&&Object.values(r.reading).reduce((n,x)=>n+x.pages,0)>=10;
-    return Math.min(7,hygiene+(r.stepGoal>0&&r.steps!==null&&r.steps>=r.stepGoal?1:0)+(r.meditationSeconds>=300?1:0)+(Object.keys(r.workouts).length?1:0)+(reading?1:0));
+    return Math.min(7,hygiene+(r.stepGoal>0&&r.steps!==null&&r.steps>=r.stepGoal?1:0)+(r.meditationSeconds>=(r.meditationTarget??300)?1:0)+(Object.keys(r.workouts).length?1:0)+(reading?1:0));
   }
-  function plan(p,day){active(p,day);const recovery=p.mode==='recovery';return {morning:RITUALS.morning.slice(),day:recovery?[]:['food-log','steps','meditation'],evening:[...RITUALS.evening,...(recovery?[]:['journal'])],optional:recovery?['journal']:[],scheduled:recovery?[]:[...(p.phases.reading&&day>=p.phases.reading?['reading']:[]),...(p.mode==='normal'&&weeklyCount(p,week(day),'home')<2&&(p.workoutDays??[2,5]).includes(new Date(dayNumber(day)*DAY).getUTCDay())?['home-workout']:[])],weekly:['workout-review','nutrition-review','wellbeing-review'],mode:p.mode,journalDone:journalList(p,{day}).length>0};}
+  function phaseLabel(p,day){active(p,day);if(p.phases.gym&&day>=p.phases.gym)return dayNumber(day)-dayNumber(p.phases.gym)>=14?'Укрепление':'Пробуждение Силы';if(p.phases.reading&&day>=p.phases.reading)return 'Путь Знаний';return 'Первое дыхание';}
+  function plan(p,day){
+    active(p,day);const recovery=p.mode==='recovery',normal=p.mode==='normal',weekday=new Date(dayNumber(day)*DAY).getUTCDay(),r=p.days[day],scheduled=[];
+    if(!recovery&&normal&&p.phases.reading&&day>=p.phases.reading)scheduled.push('reading');
+    const gym=normal&&p.phases.gym&&day>=p.phases.gym&&(p.gymDays??[]).includes(weekday)&&weeklyCount(p,week(day),'gym')<2;
+    if(gym)scheduled.push('gym-workout');
+    else if(normal&&weeklyCount(p,week(day),'home')<2&&(p.workoutDays??[2,5]).includes(weekday))scheduled.push('home-workout');
+    return {morning:RITUALS.morning.slice(),day:recovery?[]:normal?['food-log','steps','meditation']:['food-log','meditation'],evening:[...RITUALS.evening,...(recovery?[]:['journal'])],optional:recovery?['journal']:normal?[]:['steps','reading'],scheduled,weekly:['workout-review','nutrition-review','wellbeing-review'],mode:p.mode,journalDone:journalList(p,{day}).length>0,stepsDone:r?.steps!=null&&r.stepGoal>0&&r.steps>=r.stepGoal,meditationDone:(r?.meditationSeconds??0)>=(r?.meditationTarget??p.meditationTarget??300),readingPages:Object.values(r?.reading||{}).reduce((n,x)=>n+x.pages,0),workoutDone:Object.keys(r?.workouts||{}).length>0};
+  }
   function journalCalendar(p,month){
     if(!/^\d{4}-\d{2}$/.test(month))fail('invalid month');
     const first=dayNumber(month+'-01'),n=new Date(first*DAY),days=[];
@@ -185,9 +206,9 @@
     const add=(key,condition)=>{if(p.reminders[key]&&condition)result.push(key);};
     add('hygiene',(hour>=8&&hour<12&&RITUALS.morning.some(k=>!r?.rituals[k]))||(hour>=20&&RITUALS.evening.some(k=>!r?.rituals[k])));
     add('journal',hour>=20&&!planToday.journalDone);
-    add('meditation',hour>=18&&(r?.meditationSeconds??0)<300);
+    add('meditation',hour>=18&&!planToday.meditationDone);
     add('reading',hour>=18&&planToday.scheduled.includes('reading')&&Object.values(r?.reading||{}).reduce((n,x)=>n+x.pages,0)<10);
-    add('workout',hour>=17&&planToday.scheduled.includes('home-workout')&&!Object.values(r?.workouts||{}).some(w=>w.type==='home'));
+    add('workout',hour>=17&&planToday.scheduled.some(k=>k.endsWith('-workout'))&&!planToday.workoutDone);
     add('review',hour>=17&&new Date(dayNumber(day)*DAY).getUTCDay()===0&&!p.weeks[week(day)]?.['nutrition-review']);
     return result;
   }
@@ -235,9 +256,18 @@
     for(const x of purchases)if(x.kind==='citadel-room'&&x.currency==='shards'&&x.date)events.push({day:x.date,kind:'room',level:x.level});
     return events.sort((a,b)=>b.day.localeCompare(a.day));
   }
+  function parseMealEstimate(raw){
+    const value=typeof raw==='string'?JSON.parse(str(raw,40000)):raw;
+    if(!Array.isArray(value)||!value.length||value.length>24)fail('meal expects 1–24 positions');
+    return value.map(x=>{if(!x||typeof x!=='object'||Array.isArray(x))fail('invalid food position');const name=str(x.name,120).trim();if(!name)fail('food name required');
+      const grams=number(x.grams,0.001,10000000),values={};for(const k of ['kcal','protein','fat','carbs'])values[k]=x[k]==null?null:number(x[k],0,10000000);
+      if(Object.values(values).every(v=>v===null))fail('estimate requires at least one nutrient');
+      return {name,grams,base:grams,mode:'estimate',values};
+    });
+  }
   function calorieBand(total,bands){number(total,0,100000);if(!bands)return 'unconfigured';number(bands.low,1,100000);number(bands.high,bands.low,100000);return total===0?'no-data':total<=bands.low?'below-first-boundary':total<=bands.high?'between-boundaries':'above-second-boundary';}
   function weightTrend(p){const rows=Object.entries(p.weights).sort(([a],[b])=>a.localeCompare(b));if(!rows.length&&p.startWeight==null)return null;const latest=rows.at(-1),current=latest?.[1]??p.startWeight,anchor=latest?dayNumber(latest[0]):dayNumber(p.startDay),recent=rows.filter(([d])=>anchor-dayNumber(d)<=6),month=rows.filter(([d])=>anchor-dayNumber(d)<=30);return {current,fromStart:p.startWeight==null?null:current-p.startWeight,monthChange:month.length>1?current-month[0][1]:null,average:recent.length?recent.reduce((n,[,v])=>n+v,0)/recent.length:current,progress:p.startWeight!=null&&p.targetWeight!=null&&p.startWeight!==p.targetWeight?Math.min(1,Math.max(0,(current-p.startWeight)/(p.targetWeight-p.startWeight))):null};}
   function timer(state,action,now){number(now,0,Number.MAX_SAFE_INTEGER);const s=copy(state||{status:'idle',elapsed:0,since:null});if(action==='start'&&s.status==='idle'||action==='resume'&&s.status==='paused'){s.status='running';s.since=now;}else if(['pause','finish'].includes(action)&&s.status==='running'){s.elapsed+=Math.max(0,now-s.since);s.since=null;s.status=action==='pause'?'paused':'finished';}else if(action==='finish'&&s.status==='paused')s.status='finished';return s;}
   function elapsed(s,now){return Math.floor((s.elapsed+(s.status==='running'?Math.max(0,now-s.since):0))/1000);}
-  root.VkachNewAwakening=Object.freeze({profile,apply,eligible,nextStep,localDay,week,plan,journalList,rewards,economy,calorieBand,weightTrend,timer,elapsed,financeProjection,growth,chronicle,journalCalendar,reminderList,treeUnlocks});
+  root.VkachNewAwakening=Object.freeze({phaseLabel,parseMealEstimate,weeklyCount,freshReadiness,profile,apply,eligible,nextStep,localDay,week,plan,journalList,rewards,economy,calorieBand,weightTrend,timer,elapsed,financeProjection,growth,chronicle,journalCalendar,reminderList,treeUnlocks});
 })(typeof window==='undefined'?globalThis:window);

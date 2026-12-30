@@ -20,7 +20,8 @@ patch("  function activeIdx(k) {", "  function activeIdx(k) { return []; /* labo
 patch('  function trialOf(k) {','  function trialOf(k) { return null; }\n  function oldTrialOf(k) {')
 patch('    lastGI = GI;\n    Object.keys(GI.pts)', '    lastGI = GI;\n    if(window.VkachAwakeningLab)return VkachAwakeningLab.economy();\n    Object.keys(GI.pts)')
 for fn,tab in [('renderToday','today'),('renderWeek','week'),('renderGoals','goals'),('renderShop','shop')]:
-    patch(f'  function {fn}() {{', f"  function {fn}() {{ if(window.VkachAwakeningLab){{VkachAwakeningLab.render('{tab}');return;}}")
+    refresh='VkachAwakeningLab.updateFood(food.summary(dkey(new Date())));' if tab=='today' else ''
+    patch(f'  function {fn}() {{', f"  function {fn}() {{ if(window.VkachAwakeningLab){{{refresh}VkachAwakeningLab.render('{tab}');return;}}")
 patch('function abyssReconcile(){','function abyssReconcile(){ if(window.VkachAwakeningLab)return;')
 patch('function abyssBalance(e,purchases){','function abyssBalance(e,purchases){ if(window.VkachAwakeningLab)return VkachAwakeningLab.economy(purchases).avail;')
 patch('function purchasePoints(tx) {','function purchasePoints(tx) { if(window.VkachAwakeningLab)return VkachAwakeningLab.economy(tx.list(\'buys\'),tx.get(VkachAwakeningLab.PATH));')
@@ -86,5 +87,28 @@ page.write_text(g)
 conf=out/'config.js';conf.write_text(conf.read_text()+'\nwindow.PLAN_CONFIG.awakeningLab=true;\n')
 db=out/'localdb.js';s=db.read_text().replace("var PREFIX = CFG.testMode ? 'plan.android-test.' : 'plan.';","if(!CFG.awakeningLab||!CFG.testMode||CFG.cloudEnabled!==false||CFG.clientId||!['localhost','127.0.0.1'].includes(location.hostname))return;\n  var PREFIX = 'plan.awakening-lab.';");db.write_text(s)
 m=out/'manifest.json';manifest=json.loads(m.read_text());manifest.update(name='Вкач · Лаборатория',short_name='Вкач LAB',id='./awakening-lab');m.write_text(json.dumps(manifest,ensure_ascii=False))
-sw=out/'sw.js';s=sw.read_text().replace("'plan-shell-'","'plan-awakening-lab-shell-'");s=s.replace('var SHELL = [','var SHELL = ["new-awakening.js", "new-awakening-lab.js", ');digest=hashlib.sha256((g+''.join((out/n).read_text() for n in ['new-awakening.js','new-awakening-lab.js','config.js','localdb.js'])).encode()).hexdigest()[:10];s=re.sub(r"var VERSION = '[^']+';",f"var VERSION = '{digest}';",s,count=1);sw.write_text(s)
+# Quick estimate import is a draft in the same food editor, never a new ledger.
+food_ui=out/'food-ui.js';food_code=food_ui.read_text()
+anchor='      body.append(total, complete);'
+assert food_code.count(anchor)==1
+food_code=food_code.replace(anchor,anchor+'''
+      const quick=element('details',null,'food-entry');
+      quick.append(element('summary','Добавить расчёт КБЖУ из ChatGPT'));
+      quick.append(element('p','Вставь подтверждённый расчёт. Все значения — на всю указанную порцию; запись будет приблизительной.'));
+      const kindSelect=element('select');kindSelect.setAttribute('aria-label','Приём пищи для расчёта');
+      for(const [kind,label] of Object.entries(model.kinds)){const opt=element('option',label);opt.value=kind;kindSelect.append(opt);}
+      const raw=element('textarea');raw.setAttribute('aria-label','Расчёт КБЖУ JSON');raw.maxLength=40000;raw.rows=4;
+      raw.placeholder='[{"name":"Название","grams":100,"kcal":120,"protein":5,"fat":4,"carbs":16}]';
+      quick.append(kindSelect,raw,button('Открыть черновик расчёта',()=>{
+        try{const items=VkachNewAwakening.parseMealEstimate(raw.value).map(x=>model.position({...x,id:model.makeId()}));editorFor(day,kindSelect.value,items);}catch(e){report('Проверь формат расчёта: '+e.message);}
+      }));body.append(quick);
+''')
+# The estimate parser is local; remove remaining-target language from the lab food summary.
+food_code=food_code.replace("""      if (view.kcal != null) {
+        const rest = goal() - view.stats.metrics.kcal.sum;
+        const estimate = view.stats.counts.estimate ? '≈ ' : '';
+        total.append(element('p', (rest >= 0 ? 'Осталось ' : 'Сверх цели ') + estimate + format.format(Math.abs(rest)) + ' ккал'));""", """      if (view.kcal != null) {
+        total.append(element('p', 'Это информационная запись, не оценка дня.'));""")
+food_ui.write_text(food_code)
+sw=out/'sw.js';s=sw.read_text().replace("'plan-shell-'","'plan-awakening-lab-shell-'");s=s.replace('var SHELL = [','var SHELL = ["new-awakening.js", "new-awakening-lab.js", ');digest=hashlib.sha256((g+''.join((out/n).read_text() for n in ['new-awakening.js','new-awakening-lab.js','config.js','localdb.js','food-ui.js'])).encode()).hexdigest()[:10];s=re.sub(r"var VERSION = '[^']+';",f"var VERSION = '{digest}';",s,count=1);sw.write_text(s)
 print('Built test-only awakening-lab; serve only from fresh localhost origin; no docs changes.')
