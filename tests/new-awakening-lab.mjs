@@ -3,6 +3,9 @@ import {createServer} from 'node:http';import {readFile,mkdir} from 'node:fs/pro
 const {chromium}=createRequire(import.meta.url)('playwright');const dir=resolve('awakening-lab');const server=createServer(async(req,res)=>{try{const p=decodeURIComponent(new URL(req.url,'http://localhost').pathname);const file=resolve(dir,'.'+(p.endsWith('/')?p+'index.html':p));if(!file.startsWith(dir+sep))throw Error();res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.png':'image/png','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp'})[extname(file)]||'text/plain');res.end(await readFile(file));}catch{res.writeHead(404);res.end();}});await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
 try{const ctx=await browser.newContext({timezoneId:'Europe/Moscow',viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'allow'});await ctx.route('https://**/*',r=>r.abort());await ctx.addInitScript(()=>{localStorage.setItem('plan.awakening-lab.awakening.v1',JSON.stringify({version:1,step:0,status:'skipped'}));localStorage.setItem('plan.store.v1','original-sentinel');localStorage.setItem('vkach.personal.store.v1','personal-sentinel');localStorage.setItem('plan.android-test.store.v1','ordinary-test-sentinel');});const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(String(e)));await page.goto('http://127.0.0.1:'+server.address().port+'/');await page.waitForFunction(()=>window.VkachAwakeningLab?.state()&&window.__citadelShell);assert.equal(await page.evaluate(()=>Boolean(window.VkachAwakeningSyncLab)),false);await page.evaluate(async()=>{let blocked=false;try{await PlanSync.importObj({v:1,docs:{'cfg/fixture':{d:{fixture:true},u:1}}},false);}catch{blocked=true;}if(!blocked)throw Error('legacy import was not blocked');});await page.waitForFunction(()=>document.querySelector('#citadel-live-rank').textContent!=='РАНГ …');
 await page.waitForFunction(()=>PlanSync._docs()['cfg/awakening-wardrobe']?.d?.stage===1);
+await page.waitForFunction(()=>PlanSync._docs()['cfg/awakening-collection']?.d);
+assert.deepEqual(await page.evaluate(()=>VkachAwakeningLab.visualLedger().cosmetics),{});
+assert.equal(await page.evaluate(()=>VkachAwakeningLab.equipVisual('frame','fr_abyss')),false);
 assert.deepEqual(await page.evaluate(()=>VkachAwakeningLab.clothingOutfit(null)),{top:'aw_rag_top',bottom:'aw_rag_bottom',outer:'none'});
 assert.equal(await page.locator('#wd-top .witem').count(),1);assert(await page.locator('#wd-top .witem').isDisabled());
 await page.evaluate(()=>VkachAwakeningLab.equipClothing('top','knit_beige'));assert.equal(await page.evaluate(()=>PlanSync._docs()['cfg/outfit']?.d),undefined);
@@ -16,6 +19,8 @@ await section.getByRole('button',{name:'Проверить восстановл�
 assert.equal(await page.evaluate(()=>JSON.stringify(VkachAwakeningLab.state())),beforeReset);
 
 await page.evaluate(()=>navigator.serviceWorker.ready);await ctx.setOffline(true);await page.reload();await page.waitForFunction(()=>window.VkachAwakeningLab?.state());assert.equal(await page.evaluate(async()=> (await VkachAwakeningStartLab.status()).stage),'complete');const s=await page.evaluate(()=>({earned:VkachAwakeningLab.economy().earned,mode:VkachAwakeningLab.state().mode,journal:Object.keys(VkachAwakeningLab.state().journal).length,orig:localStorage.getItem('plan.store.v1'),personal:localStorage.getItem('vkach.personal.store.v1'),ordinary:localStorage.getItem('plan.android-test.store.v1'),lab:!!localStorage.getItem('plan.awakening-lab.store.v1')}));assert.equal(s.earned,3);assert.equal(s.mode,'light');assert.equal(s.journal,1);assert.equal(s.orig,'original-sentinel');assert.equal(s.personal,'personal-sentinel');assert.equal(s.ordinary,'ordinary-test-sentinel');assert(s.lab);
+await page.waitForFunction(()=>VkachAwakeningLab.visualLedger().decor.clock);
+assert.equal(await page.evaluate(()=>VkachAwakeningLab.visualShelter(PlanSync._docs()['cfg/shelter-items']?.d).owned.clock>0),true);
 // New movement and savings panels, using only synthetic rows in the local database.
 await page.evaluate(()=>window.__citadelShell.openSystem('today','Сегодня'));
 await section.getByRole('button',{name:'Тренировки',exact:true}).click();
@@ -53,5 +58,21 @@ await page.locator('#wd-top [data-item=knit_beige]').click();await page.waitForF
 await page.evaluate(()=>VkachAwakeningLab.equipClothing('outer','aw_royal'));assert.equal(await page.evaluate(()=>VkachAwakeningLab.clothingOutfit(PlanSync._docs()['cfg/outfit']?.d).outer),'none');
 await page.locator('#profile-wardrobe').getByRole('button',{name:'Отметить дар полученным'}).click();await page.waitForFunction(()=>VkachAwakeningWardrobe.pending(VkachAwakeningLab.clothingLedger()).length===0);
 await page.evaluate(()=>VkachAwakeningLab.event('mode',{value:'recovery'}));await page.waitForFunction(()=>VkachAwakeningLab.state().mode==='recovery');assert.equal(await page.evaluate(()=>VkachAwakeningLab.clothingStage()),2);
+await page.waitForFunction(()=>VkachAwakeningLab.visualLedger().cosmetics.fr_wood);
+assert.equal(await page.evaluate(()=>VkachAwakeningLab.equipVisual('frame','fr_abyss')),false);
+assert.equal(await page.evaluate(()=>VkachAwakeningLab.equipVisual('frame','fr_wood')),true);
+await page.waitForFunction(()=>document.documentElement.dataset.rewardFrame==='wood');
+assert(await page.evaluate(()=>VkachAwakeningLab.visualLedger().decor.mirror));
+assert(await page.evaluate(()=>VkachAwakeningLab.chronicle().some(x=>x.kind==='visual')));
+// Use the original room collection controls and renderer, not a second decoration interface.
+await page.evaluate(()=>{for(const id of ['achup','lvup','setup','trophy']){const n=document.getElementById(id);if(n)n.hidden=true;}window.__citadelShell.tutorialNavigate('overview');document.querySelector('[data-croom=rest]').click();document.querySelector('#citadel-enter').click();});
+await page.waitForFunction(()=>document.querySelector('#citadel-interior-stage').dataset.room==='rest'&&!document.querySelector('#citadel-interior').hidden);
+await page.evaluate(()=>{document.querySelector('.citadel-room-more').open=true;document.querySelector('#shelter-collection').open=true;});
+const shelter=page.locator('#shelter-collection');
+await shelter.locator('#shelter-list').getByRole('button',{name:'Настенные часы'}).click();
+await shelter.getByRole('button',{name:'Примерить · На стене'}).click();
+await shelter.getByRole('button',{name:'Подтвердить'}).click();
+await page.waitForFunction(()=>PlanSync._docs()['cfg/shelter-items']?.d?.placements.clock?.room==='rest');
+assert(await page.evaluate(()=>VkachAwakeningLab.visualShelter(PlanSync._docs()['cfg/shelter-items'].d).placements.clock.slot==='wall'));
 assert.deepEqual(errors,[]);console.log('PASS integrated localhost lab, monotonic shards, disabled IRL store, diary and balance offline, independent storage sentinels');
 }finally{await browser.close();await new Promise(r=>server.close(r));}

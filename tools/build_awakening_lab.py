@@ -8,7 +8,7 @@ root=Path(__file__).resolve().parents[1]; out=root/'awakening-lab'; src=root/'sr
 subprocess.run([sys.executable,'build.py','--test'],cwd=root,check=True,stdout=subprocess.DEVNULL)
 if out.exists(): shutil.rmtree(out)
 shutil.copytree(root/'android-test',out)
-for name in ['new-awakening.js','new-awakening-reset.js','new-awakening-start.js','new-awakening-start-lab.js','new-awakening-world.js','new-awakening-wardrobe.js','new-awakening-lab.js']:
+for name in ['new-awakening.js','new-awakening-reset.js','new-awakening-start.js','new-awakening-start-lab.js','new-awakening-world.js','new-awakening-wardrobe.js','new-awakening-collection.js','new-awakening-lab.js']:
     shutil.copy(src/name,out/name)
 shutil.copy(src/'new-awakening-sync-lab.mjs',out/'new-awakening-sync-lab.mjs')
 shutil.copy(root/'cloud/awakening-candidate/sync-client.mjs',out/'awakening-sync-client.mjs')
@@ -17,7 +17,7 @@ def patch(old,new):
     global g
     if g.count(old)!=1: raise RuntimeError(f'Expected exactly one patch anchor: {old[:120]} ({g.count(old)})')
     g=g.replace(old,new,1)
-patch('<script src="localdb.js"></script>','<script src="localdb.js"></script><script src="new-awakening.js"></script><script src="new-awakening-reset.js"></script><script src="new-awakening-start.js"></script><script src="new-awakening-start-lab.js"></script><script src="new-awakening-world.js"></script><script src="new-awakening-wardrobe.js"></script><script src="new-awakening-lab.js"></script><script type="module" src="new-awakening-sync-lab.mjs"></script>')
+patch('<script src="localdb.js"></script>','<script src="localdb.js"></script><script src="new-awakening.js"></script><script src="new-awakening-reset.js"></script><script src="new-awakening-start.js"></script><script src="new-awakening-start-lab.js"></script><script src="new-awakening-world.js"></script><script src="new-awakening-wardrobe.js"></script><script src="new-awakening-collection.js"></script><script src="new-awakening-lab.js"></script><script type="module" src="new-awakening-sync-lab.mjs"></script>')
 patch("  function activeIdx(k) {", "  function activeIdx(k) { return []; /* laboratory disables legacy daily rules */ }\n  function oldActiveIdx(k) {")
 patch('  function trialOf(k) {','  function trialOf(k) { return null; }\n  function oldTrialOf(k) {')
 patch('  function pointsInfo() {','  function pointsInfo() { if(window.VkachAwakeningLab){lastGI=VkachAwakeningWorld.presentation(VkachAwakeningLab.state(),dkey(new Date()));return VkachAwakeningLab.economy();}')
@@ -59,7 +59,7 @@ patch('    chronicle.showModal();', '''    if(window.VkachAwakeningLab){
     chronicle.showModal();''')
 # Existing achievement collection and profile showcase receive the new earned seals.
 patch("    return rows.sort(function(a,b){return b.date.localeCompare(a.date)||a.id.localeCompare(b.id);});", "    if(window.VkachAwakeningLab)rows.push(...VkachAwakeningLab.achievementRows());return rows.sort(function(a,b){return b.date.localeCompare(a.date)||a.id.localeCompare(b.id);});")
-patch('!!window.__COS_ALL,previews]);','!!window.__COS_ALL,previews,window.VkachAwakeningLab?.state()?.seals]);')
+patch('!!window.__COS_ALL,previews]);','!!window.__COS_ALL,previews,window.VkachAwakeningLab?.state()?.seals,window.VkachAwakeningLab?.visualLedger()]);')
 # Keep the original tree geometry and persist unlocked nodes in existing lab ledger.
 g=g.replace('VkachAscension.view(', 'VkachAwakeningLab.treeRows(')
 patch('    if(ascensionBusy||!VkachAscension.reached(ledger,progress).length)return;', '    if(window.VkachAwakeningLab){VkachAwakeningLab.reconcileTree();return;}if(ascensionBusy||!VkachAscension.reached(ledger,progress).length)return;')
@@ -122,6 +122,20 @@ patch('    drawSocks();','''    drawSocks();
       }
       if(o.outer.detail==='royal'){span(17,8,12,accent);span(17,19,23,accent);px(9,18,accent);px(22,18,accent);}
     }''')
+# Existing appearance and room art now read permanent original-only collection receipts.
+patch('  function unlockedCos() {','  function unlockedCos() { if(window.VkachAwakeningLab)return VkachAwakeningLab.visualCosmetics();')
+patch('  function shelterSync() {','  function shelterSync() { if(window.VkachAwakeningLab){VkachAwakeningLab.reconcileCollections();return;}')
+patch('  function roomOwned() {','  function roomOwned() { if(window.VkachAwakeningLab)return []; /* placement is controlled in the Citadel collection */')
+g=g.replace('VkachShelter.active(S.shelter,','VkachShelter.active(VkachAwakeningLab.visualShelter(S.shelter),')
+patch('    var saved = VkachShelter.state(S.shelter);','    var saved = VkachAwakeningLab.visualShelter(S.shelter);')
+patch('        var saved = tx.get(VkachShelter.path);','        var ledger=tx.get(VkachAwakeningCollection.PATH);if(!VkachAwakeningCollection.valid(ledger,tx.get(VkachAwakeningLab.PATH)))return false;var saved=VkachAwakeningCollection.shelter(ledger,tx.get(VkachShelter.path));')
+patch('  function setLook(cat, id) {','  function setLook(cat, id) { if(window.VkachAwakeningLab&&VkachAwakeningLab.collectionCategory(cat)){VkachAwakeningLab.equipVisual(cat,id||"").then(function(ok){if(!ok)toast("Это оформление ещё не открыто.");});return;}')
+patch("    var nx = Object.assign({}, S.look || cachedLook || {});","    var nx = VkachAwakeningCollection.look(VkachAwakeningLab.visualLedger(),S.look || cachedLook || {});")
+patch('  function renderLook() {','  function renderLook() { VkachAwakeningLab.renderVisualProgress();')
+patch("    db.doc(VkachShelter.path).onSnapshot", "    db.doc(VkachAwakeningCollection.PATH).onSnapshot(function(){requestProfileRender();},dbErr);\n    db.doc(VkachShelter.path).onSnapshot")
+g=g.replace("['cfg/look','cfg/outfit','cfg/citadel','cfg/realm-achievements'","['cfg/awakening-collection','cfg/shelter-items','cfg/look','cfg/outfit','cfg/citadel','cfg/realm-achievements'")
+# Do not show raw unearned IDs or advertise collections that do not exist yet.
+g=g.replace('Коллекция пока пуста.','Коллекция пока пуста. Предметы появятся за рубежи Пробуждения.')
 # Connect all active presentation/entry points to the new profile.
 patch('  function forgeOpen(fromShortcut){','  function forgeOpen(fromShortcut){ if(window.VkachAwakeningLab){VkachAwakeningLab.openForge();return;}')
 patch('  function forgeSave(toggle){','  function forgeSave(toggle){ if(window.VkachAwakeningLab)return;')
@@ -138,6 +152,7 @@ patch("var signature=JSON.stringify([lastGI.ach,S.fate]);if(fateBusy||signature=
 patch("var achievements=Object.assign({},lastGI.ach);","var achievements=evidence;")
 g=g.replace("JSON.stringify([lastGI.ach,S.fate])!==signature","JSON.stringify([VkachAwakeningLab.fateEvidence(),S.fate])!==signature")
 patch("return JSON.stringify([dkey(new Date()),S.days,S.spont,Object.keys(S.legends&&S.legends.unlocked||{})]);","return JSON.stringify([dkey(new Date()),VkachAwakeningLab.worldFacts(),Object.keys(S.legends&&S.legends.unlocked||{})]);")
+patch("marks:Object.keys(lastGI&&lastGI.ach||{}),cos:", "marks:VkachAwakeningLab.achievementRows().map(x=>x.id),cos:")
 patch("return JSON.stringify([dkey(new Date()),keys.sort().map(function(k){return [k,records[k].d];})]);","return JSON.stringify([dkey(new Date()),VkachAwakeningLab.worldFacts(),keys.sort().map(function(k){return [k,records[k].d];})]);")
 patch("    var rooms=citadelRooms.filter(function(id){return citadelRoomOpen(id);}).map(function(id){","    if(window.VkachAwakeningLab){quests=VkachAwakeningLab.searchRows().filter(x=>x.tab!=='goals').map(x=>section(x.tab,x.label,'Задание'));goals=VkachAwakeningLab.searchRows().filter(x=>x.tab==='goals').map(x=>section('goals',x.label,'Цель'));} var rooms=citadelRooms.filter(function(id){return citadelRoomOpen(id);}).map(function(id){")
 g=g.replace("done+' / '+active.length),bar=el('i','profile-day-bar')","String(done)),bar=el('i','profile-day-bar')").replace("key+': задания '+done+' из '+active.length+', шаги '","key+': отметки '+done+', шаги '").replace("key+' · '+done+' / '+active.length+' заданий · '","key+' · '+done+' отметок · '")
@@ -201,6 +216,13 @@ assert r.count('  return s;\n }')==1
 r=r.replace('  return s;\n }',"  return root.VkachAwakeningWorld.mysteries(tx.get('cfg/new-awakening-lab'),today,s,since);\n }")
 assert r.count('return s;\n }')==1 # facts return is at end of line
 r=r.replace('return s;\n }',"return root.VkachAwakeningWorld.realm(tx.get('cfg/new-awakening-lab'),today,s);\n }")
+# Clothing, artwork and furnishings use their earned receipt ledgers in discovery proofs.
+r=r.replace("s.dressed=['coat_camel','jacket_black','puffer_black','plaid_sherpa'].includes(outfit.outer)||!!(lookup[outfit.outer]&&lookup[outfit.outer].slot==='outer');",
+"var wardrobeLedger=tx.get(root.VkachAwakeningWardrobe.PATH),resolved=root.VkachAwakeningWardrobe.resolve(root.VkachAwakeningWardrobe.validLedger(wardrobeLedger,tx.get('cfg/new-awakening-lab'))?wardrobeLedger:null,outfit);s.dressed=resolved.outer!=='none'||(resolved.top!==root.VkachAwakeningWardrobe.DEFAULT.top&&resolved.bottom!==root.VkachAwakeningWardrobe.DEFAULT.bottom);")
+r=r.replace("s.customEquipped=['top','bottom','outer'].some(slot=>lookup[outfit[slot]]&&lookup[outfit[slot]].slot===slot&&!lookup[outfit[slot]].reward);",
+"s.customEquipped=['top','bottom','outer'].filter(slot=>resolved[slot]!==root.VkachAwakeningWardrobe.DEFAULT[slot]).length>=2;")
+r=r.replace("var look=tx.get('cfg/look')||{},marks=new Set", "var visual=tx.get(root.VkachAwakeningCollection.PATH);if(!root.VkachAwakeningCollection.valid(visual,tx.get('cfg/new-awakening-lab')))visual=null;var interior=root.VkachAwakeningCollection.shelter(visual||root.VkachAwakeningCollection.blank('unstarted'),tx.get(root.VkachShelter.path));s.decor=Object.values(interior.placements).filter(row=>row.room).length;var look=root.VkachAwakeningCollection.look(visual,tx.get('cfg/look')),marks=new Set")
+r=r.replace("cos=new Set(proof.cos||[])","cos=new Set(Object.keys(visual?.cosmetics||{}))")
 realm.write_text(r)
 leg=out/'legends.js';r=leg.read_text()
 r=r.replace('s.care>=83&&s.home>=31&&s.english>=47','s.care>=30&&s.training>=8&&s.mind>=14').replace('s.english>=137&&s.recon>=97&&s.cook>=61','s.mind>=45&&s.reviews>=8&&s.active>=60').replace('s.care>=191&&s.english>=173&&s.home>=73&&s.recon>=151','s.care>=90&&s.mind>=60&&s.training>=20&&s.reviews>=12')
@@ -217,5 +239,5 @@ pairs=[
 i=iter(pairs)
 r,n=re.subn(r"parts:\[\[.*?\]\]",lambda m:'parts:'+json.dumps([nextRow[j:j+2] for j in range(0,8,2)] if (nextRow:=next(i)) else []),r,count=5)
 assert n==5;fate.write_text(r)
-sw=out/'sw.js';s=sw.read_text().replace("'plan-shell-'","'plan-awakening-lab-shell-'");s=s.replace('var SHELL = [','var SHELL = ["new-awakening.js", "new-awakening-reset.js", "new-awakening-start.js", "new-awakening-start-lab.js", "new-awakening-world.js", "new-awakening-wardrobe.js", "new-awakening-lab.js", "new-awakening-sync-lab.mjs", "awakening-sync-client.mjs", ');s=s.replace("  var url = new URL(req.url);","  var url = new URL(req.url);\n  if(url.origin===location.origin && url.pathname==='/profile')return;");digest=hashlib.sha256((g+''.join((out/n).read_text() for n in ['new-awakening.js','new-awakening-reset.js','new-awakening-start.js','new-awakening-start-lab.js','new-awakening-world.js','new-awakening-wardrobe.js','new-awakening-lab.js','new-awakening-sync-lab.mjs','awakening-sync-client.mjs','config.js','localdb.js','food-ui.js','room-workspace.js','realm-achievements.js','legends.js','fate.js','awakening.js','citadel-weather.js'])).encode()).hexdigest()[:10];s=re.sub(r"var VERSION = '[^']+';",f"var VERSION = '{digest}';",s,count=1);sw.write_text(s)
+sw=out/'sw.js';s=sw.read_text().replace("'plan-shell-'","'plan-awakening-lab-shell-'");s=s.replace('var SHELL = [','var SHELL = ["new-awakening.js", "new-awakening-reset.js", "new-awakening-start.js", "new-awakening-start-lab.js", "new-awakening-world.js", "new-awakening-wardrobe.js", "new-awakening-collection.js", "new-awakening-lab.js", "new-awakening-sync-lab.mjs", "awakening-sync-client.mjs", ');s=s.replace("  var url = new URL(req.url);","  var url = new URL(req.url);\n  if(url.origin===location.origin && url.pathname==='/profile')return;");digest=hashlib.sha256((g+''.join((out/n).read_text() for n in ['new-awakening.js','new-awakening-reset.js','new-awakening-start.js','new-awakening-start-lab.js','new-awakening-world.js','new-awakening-wardrobe.js','new-awakening-collection.js','new-awakening-lab.js','new-awakening-sync-lab.mjs','awakening-sync-client.mjs','config.js','localdb.js','food-ui.js','room-workspace.js','realm-achievements.js','legends.js','fate.js','awakening.js','citadel-weather.js'])).encode()).hexdigest()[:10];s=re.sub(r"var VERSION = '[^']+';",f"var VERSION = '{digest}';",s,count=1);sw.write_text(s)
 print('Built test-only awakening-lab; serve only from fresh localhost origin; no docs changes.')

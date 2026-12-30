@@ -17,7 +17,7 @@ const store=makeVaultStore({
  rawTransaction:async(p,update)=>{assert.equal(p,'awakeningOriginal/'+owner);const x=queue.then(()=>{raw=update(structuredClone(raw));const snapshot=readHead(owner,raw.active);committed.push(encodeProfile({...snapshot,revision:1}).hash);return structuredClone(raw);});queue=x.catch(()=>{});return x;}
 });
 const server=createServer(async(req,res)=>{
- if(req.url==='/profile'){if(req.method==='PUT'){puts++;if(dropAck){dropAck=false;res.end=()=>{res.destroy();return res;};}}return gateway(req,res);}
+ if(req.url==='/profile'){if(req.method==='PUT'){puts++;if(dropAck){dropAck=false;res.end=()=>{res.flushHeaders();res.write('{');setTimeout(()=>res.destroy(),40);return res;};}}return gateway(req,res);}
  try{const p=decodeURIComponent(new URL(req.url,'http://localhost').pathname);const file=resolve(dir,'.'+(p.endsWith('/')?p+'index.html':p));if(!file.startsWith(dir+sep))throw Error();res.setHeader('content-type',({'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.png':'image/png','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp'})[extname(file)]||'application/octet-stream');res.end(await readFile(file));}catch{res.writeHead(404);res.end();}
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
@@ -45,14 +45,14 @@ try{
  await panel.getByText('Синхронизация · тестовый контур',{exact:true}).waitFor();
  await panel.getByRole('button',{name:'Синхронизировать тестовый профиль'}).click();await panel.getByText('Снимок подтверждён сервером.',{exact:true}).waitFor();
  await page.evaluate(()=>navigator.serviceWorker.ready);await ctx.setOffline(true);
- await panel.getByRole('button',{name:'Дневник',exact:true}).first().click();await panel.getByLabel('Запись',{exact:true}).fill('Синтетическая запись для проверки офлайн.');await panel.getByRole('button',{name:'Сохранить запись'}).click();await page.waitForFunction(()=>Object.keys(VkachAwakeningLab.state().journal).length===1);
+ await panel.getByRole('button',{name:'Дневник',exact:true}).first().click();await panel.getByLabel('Запись',{exact:true}).fill('Синтетическая запись для проверки офлайн.');await panel.getByRole('button',{name:'Сохранить запись'}).click();await page.waitForFunction(()=>Object.keys(VkachAwakeningLab.state().journal).length===1&&VkachAwakeningLab.visualLedger().decor.clock);
  assert.equal(await run(page),'offline');assert((await status(page)).pending);
  await page.reload();await ready(page);assert((await status(page)).pending);assert.equal(await page.evaluate(()=>Object.keys(VkachAwakeningLab.state().journal).length),1);
  await ctx.setOffline(false);dropAck=true;assert.equal(await run(page),'offline');assert.equal((await store.read(owner)).active.revision,2);
  // A second tab shares the same owner-scoped outbox and coordinator lock.
  const second=await ctx.newPage();await second.goto(origin+'/');await ready(second);
  const concurrent=await Promise.all([run(page),run(second)]);assert(concurrent.every(x=>x==='ok'),JSON.stringify(concurrent));assert.equal((await status(page)).pending,false);
- const acknowledged=(await store.read(owner)).active;assert.equal(Object.keys(acknowledged.docs['cfg/new-awakening'].d.journal).length,1);assert(acknowledged.revision>=2);assert.equal(new Set(committed).size,committed.length,'same document snapshot was committed twice');assert.equal(await page.evaluate(()=>VkachAwakeningLab.economy().earned),globalThis.VkachNewAwakening.economy(acknowledged.docs['cfg/new-awakening'].d).earned);
+ const acknowledged=(await store.read(owner)).active;assert.equal(Object.keys(acknowledged.docs['cfg/new-awakening'].d.journal).length,1);assert(acknowledged.docs['cfg/awakening-collection'].d.decor.clock);assert(acknowledged.docs['cfg/shelter-items'].d.owned.clock);assert(acknowledged.revision>=2);assert.equal(new Set(committed).size,committed.length,'same document snapshot was committed twice');assert.equal(await page.evaluate(()=>VkachAwakeningLab.economy().earned),globalThis.VkachNewAwakening.economy(acknowledged.docs['cfg/new-awakening'].d).earned);
  // HTTP data must never be in a Service Worker cache.
  assert.equal(await page.evaluate(async()=>{for(const n of await caches.keys())if((await (await caches.open(n)).keys()).some(r=>new URL(r.url).pathname==='/profile'))return false;return true;}),true);
  // Rotate the server-side artificial profile; retain old local data and refuse to send it into new epoch.

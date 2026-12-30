@@ -5,7 +5,9 @@ import {createHash,timingSafeEqual} from 'node:crypto';
 import '../../src/new-awakening.js';
 import '../../src/new-awakening-world.js';
 import '../../src/new-awakening-wardrobe.js';
-const Ward=globalThis.VkachAwakeningWardrobe;
+import '../../src/shelter-items.js';
+import '../../src/new-awakening-collection.js';
+const Ward=globalThis.VkachAwakeningWardrobe,Collection=globalThis.VkachAwakeningCollection,Shelter=globalThis.VkachShelter;
 const fail=message=>{throw new Error(message);};
 const epochOk=x=>typeof x==='string'&&/^[-a-zA-Z0-9_]{1,100}$/.test(x)&&!['__proto__','prototype','constructor'].includes(x);
 const canon=v=>Array.isArray(v)?'['+v.map(canon).join(',')+']':v&&typeof v==='object'?'{' + Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}':JSON.stringify(v);
@@ -54,6 +56,30 @@ function validateTransition(active,next){
     const allowed=Ward.reconcile(after,last,old,{rooms,capital:!!get('cfg/ascension')?.nodes?.['capital-1'],realm:get('cfg/realm-achievements')?.unlocked||{},fateComplete:Object.values(get('cfg/fate')?.entries||{}).some(x=>Object.keys(x.pieces||{}).length===4)});
     if(current.stage>allowed.stage||Object.keys(current.items).some(id=>!allowed.items[id]))fail('unearned garment');
     if(outfit&&Object.entries(outfit).some(([slot,id])=>!Ward.owns(current,slot,id)))fail('locked outfit');
+  }
+  const prevVisual=active.docs[Collection.PATH]?.d,visual=next.docs[Collection.PATH]?.d,look=next.docs['cfg/look']?.d,shelter=next.docs[Shelter.path]?.d;
+  const get=path=>next.docs[path]?.d,buys=Object.entries(next.docs).filter(([k,v])=>k.startsWith('buys/')&&v.d?.kind==='citadel-room'&&v.d.currency==='shards').map(([,v])=>v.d);
+  const proof={rooms:new Set(buys.map(b=>b.room)).size,realm:get('cfg/realm-achievements')?.unlocked||{},fateComplete:Object.values(get('cfg/fate')?.entries||{}).some(x=>Object.keys(x.pieces||{}).length===4)};
+  if(prevVisual||visual){
+    if(!Collection.valid(visual,after)||prevVisual&&!Collection.valid(prevVisual,before))fail('invalid visual collection');
+    for(const field of ['cosmetics','decor']){
+      for(const [id,value] of Object.entries(prevVisual?.[field]||{}))if(visual[field][id]!==value)fail('visual receipt removed');
+    }
+    const last=[after.startDay,...Object.values(visual.cosmetics),...Object.values(visual.decor)].sort().at(-1);
+    const allowed=Collection.reconcile(after,last,prevVisual,proof);
+    for(const field of ['cosmetics','decor'])if(Object.keys(visual[field]).some(id=>!allowed[field][id]))fail('unearned visual reward');
+  }
+  if(look&&canon(look)!==canon(Collection.look(visual,look)))fail('locked cosmetic');
+  if(shelter){
+    if(!visual||shelter.epoch!==after.epoch||canon(shelter.owned)!==canon(Collection.shelter(visual,shelter).owned))fail('invalid shelter ownership');
+    const occupied=new Set();
+    for(const [id,r] of Object.entries(shelter.placements||{})){
+      if(!Object.hasOwn(visual.decor,id)||!r||!Number.isSafeInteger(r.at)||r.at<=0)fail('locked shelter item');
+      if(r.room===null&&r.slot===null)continue;
+      const lv=Math.max(1,...buys.filter(b=>b.room===r.room).map(b=>Number(b.level)||0)),key=r.room+'/'+r.slot;
+      if(!Shelter.anchor(id,r.room,r.slot,lv)||occupied.has(key))fail('invalid shelter placement');
+      occupied.add(key);
+    }
   }
   for(const [id,entry] of Object.entries(before.journal||{})){
     const retained=after.journal?.[id];if(!retained||canon(retained.created)!==canon(entry.created))fail('journal history omitted or re-dated');

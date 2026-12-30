@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import '../src/new-awakening.js';
 import '../src/new-awakening-world.js';
+import '../src/new-awakening-wardrobe.js';
+import '../src/shelter-items.js';
+import '../src/new-awakening-collection.js';
 import '../awakening-lab/realm-achievements.js';
 import '../awakening-lab/legends.js';
 import '../awakening-lab/fate.js';
