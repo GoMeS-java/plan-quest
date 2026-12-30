@@ -63,3 +63,17 @@ Run `node tests/awakening-profile-schema.mjs` for the synthetic positive/negativ
 ### Revised laboratory balance
 
 The domain model now supplies the single room-offer and rank contract for the generated UI and gateway. New repairs use the updated prices (14/30 for starter rooms; scaled by the room's existing opening rank) and spaced rank requirements. An already paid historical 5/12-shard receipt is accepted at its original price; a new write cannot use that historical price, and an existing receipt cannot be repriced. The original deployed source is not changed. Run `node tests/new-awakening-balance.mjs` for the synthetic seven-month scenarios.
+
+## Offline topology preflight before production integration
+
+The candidate is intentionally blocked from live use. The owner/operator can validate declared non-secret topology metadata locally, without connecting to either application:
+
+```sh
+node tools/check_awakening_topology.mjs /private/path/awakening-topology.local.json
+```
+
+The local JSON must contain exactly three records: `legacyOriginal`, `personal`, and `candidate`; in each record supply `appUrl`, `projectId`, `databaseUrl`, and `oauthClientId`. Use only public configuration identifiers observed in the actual deployment and administrative consoles. **Do not include OAuth secrets, API tokens, passwords, database dumps, account IDs, backups, or personal records. Do not commit the filled file.** The personal edition is inspected read-only only if the owner has authorized access to its configuration; do not modify it. If identifiers are unknown, leave the gate blocked.
+
+The checker rejects shared web origins even if paths differ, reused legacy or personal Firebase projects/instances (including regional host aliases), reused OAuth clients, non-HTTPS/credential-bearing URLs, demo projects and incomplete/unknown metadata fields. It prints only reason codes, never the input identifiers. A `declared-topology-distinct` result means the **declared** identifiers do not overlap; it cannot prove the live configuration, access rules, identity claims, cloud permissions, backup/restore or user consent. Both `liveIsolationVerified` and `authorizationGranted` are always false. Deployment and profile reset remain a separate operator/user decision, never triggered by this command or by GitHub Actions.
+
+The owner must independently verify the new origin and its actual configured Firebase/OAuth resources, perform synthetic owner/stranger/same-UID wrong-edition denial tests in the isolated staging environment, and verify an owner-controlled archival restore before separately authorizing any production reset. Keep all existing deployments intact until those checks pass.

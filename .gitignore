@@ -12,3 +12,6 @@ database-debug.log
 ui-debug.log
 
 awakening-lab/
+
+# Private local release topology metadata; never commit populated configuration.
+awakening-topology.local.json

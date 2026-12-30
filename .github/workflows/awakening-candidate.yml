@@ -67,4 +67,6 @@ jobs:
           java-version: '21'
       - run: npm run test:awakening-candidate-rules
       - run: npm run test:awakening-sync-emulator
+      - name: Install locked Admin SDK for emulator only
+        run: npm ci --prefix cloud/functions
       - run: npm run test:awakening-sync-admin
