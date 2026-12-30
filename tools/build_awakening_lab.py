@@ -8,7 +8,7 @@ root=Path(__file__).resolve().parents[1]; out=root/'awakening-lab'; src=root/'sr
 subprocess.run([sys.executable,'build.py','--test'],cwd=root,check=True,stdout=subprocess.DEVNULL)
 if out.exists(): shutil.rmtree(out)
 shutil.copytree(root/'android-test',out)
-for name in ['new-awakening.js','new-awakening-reset.js','new-awakening-lab.js']:
+for name in ['new-awakening.js','new-awakening-reset.js','new-awakening-start.js','new-awakening-start-lab.js','new-awakening-lab.js']:
     shutil.copy(src/name,out/name)
 shutil.copy(src/'new-awakening-sync-lab.mjs',out/'new-awakening-sync-lab.mjs')
 shutil.copy(root/'cloud/awakening-candidate/sync-client.mjs',out/'awakening-sync-client.mjs')
@@ -17,7 +17,7 @@ def patch(old,new):
     global g
     if g.count(old)!=1: raise RuntimeError(f'Expected exactly one patch anchor: {old[:120]} ({g.count(old)})')
     g=g.replace(old,new,1)
-patch('<script src="localdb.js"></script>','<script src="localdb.js"></script><script src="new-awakening.js"></script><script src="new-awakening-reset.js"></script><script src="new-awakening-lab.js"></script><script type="module" src="new-awakening-sync-lab.mjs"></script>')
+patch('<script src="localdb.js"></script>','<script src="localdb.js"></script><script src="new-awakening.js"></script><script src="new-awakening-reset.js"></script><script src="new-awakening-start.js"></script><script src="new-awakening-start-lab.js"></script><script src="new-awakening-lab.js"></script><script type="module" src="new-awakening-sync-lab.mjs"></script>')
 patch("  function activeIdx(k) {", "  function activeIdx(k) { return []; /* laboratory disables legacy daily rules */ }\n  function oldActiveIdx(k) {")
 patch('  function trialOf(k) {','  function trialOf(k) { return null; }\n  function oldTrialOf(k) {')
 patch('    lastGI = GI;\n    Object.keys(GI.pts)', '    lastGI = GI;\n    if(window.VkachAwakeningLab)return VkachAwakeningLab.economy();\n    Object.keys(GI.pts)')
@@ -128,5 +128,5 @@ room_ui=out/'room-workspace.js';room_code=room_ui.read_text()
 room_code=room_code.replace(", ['smoking', 'Разрыв оков', 'сиг.']", "")
 room_code=room_code.replace("heading.append(node('strong',item.label),node('p','Серия: ' + item.streak + ' дн.','hint'));","heading.append(node('strong',item.label));")
 room_ui.write_text(room_code)
-sw=out/'sw.js';s=sw.read_text().replace("'plan-shell-'","'plan-awakening-lab-shell-'");s=s.replace('var SHELL = [','var SHELL = ["new-awakening.js", "new-awakening-reset.js", "new-awakening-lab.js", "new-awakening-sync-lab.mjs", "awakening-sync-client.mjs", ');s=s.replace("  var url = new URL(req.url);","  var url = new URL(req.url);\n  if(url.origin===location.origin && url.pathname==='/profile')return;");digest=hashlib.sha256((g+''.join((out/n).read_text() for n in ['new-awakening.js','new-awakening-reset.js','new-awakening-lab.js','new-awakening-sync-lab.mjs','awakening-sync-client.mjs','config.js','localdb.js','food-ui.js','room-workspace.js'])).encode()).hexdigest()[:10];s=re.sub(r"var VERSION = '[^']+';",f"var VERSION = '{digest}';",s,count=1);sw.write_text(s)
+sw=out/'sw.js';s=sw.read_text().replace("'plan-shell-'","'plan-awakening-lab-shell-'");s=s.replace('var SHELL = [','var SHELL = ["new-awakening.js", "new-awakening-reset.js", "new-awakening-start.js", "new-awakening-start-lab.js", "new-awakening-lab.js", "new-awakening-sync-lab.mjs", "awakening-sync-client.mjs", ');s=s.replace("  var url = new URL(req.url);","  var url = new URL(req.url);\n  if(url.origin===location.origin && url.pathname==='/profile')return;");digest=hashlib.sha256((g+''.join((out/n).read_text() for n in ['new-awakening.js','new-awakening-reset.js','new-awakening-start.js','new-awakening-start-lab.js','new-awakening-lab.js','new-awakening-sync-lab.mjs','awakening-sync-client.mjs','config.js','localdb.js','food-ui.js','room-workspace.js'])).encode()).hexdigest()[:10];s=re.sub(r"var VERSION = '[^']+';",f"var VERSION = '{digest}';",s,count=1);sw.write_text(s)
 print('Built test-only awakening-lab; serve only from fresh localhost origin; no docs changes.')

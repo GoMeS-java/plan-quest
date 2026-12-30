@@ -30,7 +30,7 @@
     "test:backgrounds": "node tests/background-art.mjs",
     "test:auras": "node tests/aura-art.mjs",
     "test:frames": "node tests/frame-art.mjs",
-    "test:awakening": "node tests/new-awakening.mjs && node tests/new-awakening-reset.mjs && node tests/awakening-gateway.mjs && node tests/awakening-sync-cycle.mjs",
+    "test:awakening": "node tests/new-awakening.mjs && node tests/new-awakening-reset.mjs && node tests/awakening-gateway.mjs && node tests/awakening-sync-cycle.mjs && node tests/new-awakening-start.mjs",
     "test:awakening-browser": "python build.py --test && node tests/new-awakening-browser.mjs",
     "test:awakening-lab": "python tools/build_awakening_lab.py && node tests/new-awakening-lab.mjs",
     "test:awakening-candidate-rules": "npm exec --yes --package=firebase-tools@15.35.0 -- firebase emulators:exec --config firebase.awakening-candidate.json --only auth,database --project demo-vkach-awakening-candidate \"node tests/awakening-candidate-rules.mjs\"",

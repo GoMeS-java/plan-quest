@@ -50,6 +50,17 @@
    for(const [id,label] of [['reading','Путь Знаний'],['gym','Пробуждение Силы']]){title(p,label);if(profile.phases[id])text(p,'Открыто добровольно');else if(A.eligible(profile,id,date())){button(p,'Начать',()=>event('activate',{kind:id,confirmed:true}));button(p,'Отложить на неделю',()=>event('phase-defer',{kind:id,days:7}));button(p,'Продлить адаптацию',()=>event('phase-defer',{kind:id,days:14}));}else text(p,'Не требуется сейчас');}
    const next=A.nextStep(profile,date());if(next!==null)button(p,'Принять новый ориентир '+next,()=>event('step-goal',{amount:next,confirmed:true}));const i=field(p,'Облегчить ориентир шагов',profile.stepGoal,'number');button(p,'Сохранить',()=>event('step-goal',{amount:Number(i.value)}));
    const reset=group(p,'reset-rehearsal','Проверка нового старта');text(reset,'Только искусственный пример. Активные записи не читаются, не изменяются и не удаляются.');const result=text(reset,'');button(reset,'Проверить резервную копию и новое начало',async()=>{await resetRehearsal();result.textContent='Копия проверена · восстановление из архива проверено · старое поколение отвергнуто.';});
+   if(window.VkachAwakeningStartLab){
+     const start=group(p,'start-vault','Новое Пробуждение · репетиция');
+     text(start,'2 января 2027 · отдельное искусственное хранилище. Даже подтверждение здесь не сбрасывает действующий игровой профиль.');
+     const info=text(start,'Проверка хранилища…');info.setAttribute('role','status');
+     const phrase=field(start,'Фраза подтверждения');let reviewedChecksum=null;
+     const prep=button(start,'Подготовить и проверить копию',async()=>{await VkachAwakeningStartLab.prepare({stepGoal:1000,stepCeiling:7000});await refresh();});
+     const confirm=button(start,'Начать новую тестовую историю',async()=>{await VkachAwakeningStartLab.confirm({phrase:phrase.value,checksum:reviewedChecksum});phrase.value='';await refresh();});
+     const restore=button(start,'Проверить восстановление из архива',async()=>{const v=await VkachAwakeningStartLab.inspect();info.textContent='Архив проверен · '+v.documents+' записей · только просмотр.';});
+     const refresh=async()=>{const v=await VkachAwakeningStartLab.status();reviewedChecksum=v.checksum;prep.hidden=v.stage!=='ready';confirm.hidden=phrase.parentElement.hidden=v.stage!=='prepared';restore.hidden=v.stage==='ready';info.textContent=v.stage==='complete'?'Новая тестовая история начата · 2 января 2027 · 0 осколков · архив сохранён.':v.stage==='prepared'?'Копия сохранена и восстановление проверено. Введи НОВОЕ ПРОБУЖДЕНИЕ для подтверждения.':'Готово к подготовке искусственной копии.';};
+     refresh().catch(()=>{info.textContent='Хранилище недоступно. Ничего не изменено.';prep.disabled=confirm.disabled=restore.disabled=true;});
+   }
    if(window.VkachAwakeningSyncLab){
      const sync=group(p,'sync-lab','Синхронизация · тестовый контур');
      text(sync,'Только искусственный профиль. При конфликте текущие записи сохраняются; новой истории старые записи не передаются.');
