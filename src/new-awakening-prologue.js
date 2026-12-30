@@ -14,31 +14,35 @@
  let current=null;
  function open(sprite,options={}){
   if(current||!sprite||!Array.isArray(sprite.pixels)||sprite.pixels.length!==sprite.width*sprite.height)return false;
-  const previous=document.activeElement,dialog=document.createElement('dialog');dialog.id='awakening-prologue';dialog.setAttribute('aria-label','Враг в отражении');
+  const sequence=options.scenes||scenes;if(!Array.isArray(sequence)||!sequence.length)return false;
+  const heading=options.title||'Враг в отражении';
+  const previous=document.activeElement,dialog=document.createElement('dialog');dialog.id='awakening-prologue';dialog.setAttribute('aria-label',heading);
   function node(tag,cls,parent,label){const n=document.createElement(tag);if(cls)n.className=cls;if(label)n.textContent=label;parent.append(n);return n;}
   const wrap=node('div','ap-wrap',dialog),head=node('header','ap-head',wrap);
-  node('h2','',head,'Враг в отражении');const counter=node('span','ap-counter',head);
+  node('h2','',head,heading);const counter=node('span','ap-counter',head);
   const stage=node('div','ap-stage',wrap);stage.setAttribute('aria-hidden','true');
   node('div','ap-glass',stage);node('div','ap-floor',stage);
   for(let i=0;i<18;i++){const f=node('i','ap-fragment',stage);f.style.setProperty('--x',((i*37+11)%94)+'%');f.style.setProperty('--y',((i*29+17)%78)+'%');f.style.setProperty('--r',((i*47)%180)+'deg');}
+  const canvases=[];
   for(const kind of ['hero','double']){
    const actor=node('div','ap-actor ap-'+kind,stage);
    const cv=node('canvas','ap-sprite',actor);cv.width=sprite.width;cv.height=sprite.height;
    const ctx=cv.getContext('2d');sprite.pixels.forEach((v,i)=>{if(v){ctx.fillStyle=v;ctx.fillRect(i%sprite.width,Math.floor(i/sprite.width),1,1);}});
    // Both canvases receive precisely the same pixel data. The double is only reflected and color-filtered in CSS.
-   const reflection=node('canvas','ap-reflection',actor);reflection.width=cv.width;reflection.height=cv.height;reflection.getContext('2d').drawImage(cv,0,0);node('i','ap-blade',actor);
+   const reflection=node('canvas','ap-reflection',actor);reflection.width=cv.width;reflection.height=cv.height;reflection.getContext('2d').drawImage(cv,0,0);canvases.push({cv,reflection});node('i','ap-blade',actor);
   }
-  node('i','ap-impact',stage);
+  node('i','ap-impact',stage);node('div','ap-moment-prop',stage);node('div','ap-room-art',stage);
   const caption=node('div','ap-caption',wrap),speaker=node('strong','',caption),line=node('p','',caption);caption.setAttribute('aria-live','polite');
-  const progress=node('progress','ap-progress',wrap);progress.max=scenes.reduce((n,s)=>n+s.duration,0);progress.setAttribute('aria-label','Ход пролога');
+  const progress=node('progress','ap-progress',wrap);progress.max=sequence.reduce((n,s)=>n+s.duration,0);progress.setAttribute('aria-label','Ход сцены');
   const controls=node('div','ap-controls',wrap);
   function button(label,fn){const b=node('button','',controls,label);b.type='button';b.onclick=fn;return b;}
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let index=0,elapsed=0,last=null,raf=0,paused=motion.matches,ended=false;
-  const play=button('Пауза',()=>{paused=!paused;last=null;update();});const next=button('Далее',()=>advance());button('Пропустить',()=>finish());
-  function update(){const s=scenes[index];stage.dataset.scene=s.id;stage.dataset.paused=String(paused);stage.dataset.motion=motion.matches?'reduced':'full';counter.textContent=(index+1)+' / '+scenes.length;speaker.textContent=s.speaker;line.textContent=s.line;play.textContent=paused?'Продолжить':'Пауза';next.textContent=index===scenes.length-1?'Войти в Цитадель':'Далее';progress.value=scenes.slice(0,index).reduce((n,s)=>n+s.duration,0)+elapsed;}
-  function advance(){if(index===scenes.length-1){finish();return;}index++;elapsed=0;last=null;update();}
-  function frame(t){if(ended)return;if(!paused&&!document.hidden&&last!==null){elapsed+=Math.min(100,t-last);if(elapsed>=scenes[index].duration)advance();else progress.value=scenes.slice(0,index).reduce((n,s)=>n+s.duration,0)+elapsed;}last=t;if(!ended)raf=requestAnimationFrame(frame);}
+  const play=button('Пауза',()=>{paused=!paused;last=null;update();});const next=button('Далее',()=>advance());button('Пропустить',()=>finish());if(options.onSkipAll)button('Пропустить очередь',()=>{options.onSkipAll();finish();});
+  let drawn=sprite;
+  function update(){const s=sequence[index],desired=options.sceneSprites?.[s.id]||sprite;if(desired!==drawn&&desired?.pixels?.length===sprite.pixels.length){for(const {cv,reflection} of canvases){const ctx=cv.getContext('2d');ctx.clearRect(0,0,cv.width,cv.height);desired.pixels.forEach((v,i)=>{if(v){ctx.fillStyle=v;ctx.fillRect(i%cv.width,Math.floor(i/cv.width),1,1);}});const rc=reflection.getContext('2d');rc.clearRect(0,0,cv.width,cv.height);rc.drawImage(cv,0,0);}drawn=desired;}stage.style.setProperty('--twin-bright',String(.46+Math.min(20,s.rank||1)*.025));stage.style.setProperty('--branch-glow',({body:'#92cbe8',will:'#f2bb8a',mind:'#bdb0fb',path:'#9cdbbf',citadel:'#c2d8fa',capital:'#f4cc79'})[s.branch]||'#b18ae9');stage.dataset.scene=s.id;stage.dataset.room=s.room||'';stage.dataset.level=String(s.level||1);if(s.room&&/^(throne|observatory|rest|study|archive|forge|gatehouse|refectory|cloister|vault)$/.test(s.room)){stage.style.setProperty('--moment-room','url(assets/citadel/'+s.room+'.webp)');stage.style.setProperty('--moment-stage','url(assets/citadel/'+s.room+'-scene'+(Math.min(3,Math.max(1,s.level||1))-1)+'.svg)');stage.style.setProperty('--moment-renovation','url(assets/citadel/'+((s.level||1)===1?'abandoned.svg':s.room+((s.level||1)===3?'-upgrade3.svg':'-upgrade.svg'))+')');}else{stage.style.removeProperty('--moment-room');stage.style.removeProperty('--moment-stage');stage.style.removeProperty('--moment-renovation');}stage.dataset.paused=String(paused);stage.dataset.motion=motion.matches?'reduced':'full';counter.textContent=(index+1)+' / '+sequence.length;speaker.textContent=s.speaker;line.textContent=s.line;play.textContent=paused?'Продолжить':'Пауза';next.textContent=index===sequence.length-1?(options.finishLabel||'Войти в Цитадель'):'Далее';progress.value=sequence.slice(0,index).reduce((n,s)=>n+s.duration,0)+elapsed;}
+  function advance(){if(index===sequence.length-1){finish();return;}index++;elapsed=0;last=null;update();}
+  function frame(t){if(ended)return;if(!paused&&!document.hidden&&last!==null){elapsed+=Math.min(100,t-last);if(elapsed>=sequence[index].duration)advance();else progress.value=sequence.slice(0,index).reduce((n,s)=>n+s.duration,0)+elapsed;}last=t;if(!ended)raf=requestAnimationFrame(frame);}
   function visibility(){last=null;stage.dataset.paused=String(paused||document.hidden);}
   function onMotion(){if(motion.matches)paused=true;last=null;update();}
   function onKey(e){if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();finish();}}

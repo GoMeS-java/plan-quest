@@ -26,7 +26,7 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.CH
 try{
  const ctx=await browser.newContext({timezoneId:'Europe/Moscow',viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'allow'});
  await ctx.route('https://**/*',r=>r.abort());
- await ctx.addInitScript(({owner,token})=>{window.__AWAKENING_SYNC_FIXTURE__={synthetic:true,owner,token};localStorage.setItem('plan.awakening-lab.awakening.v1',JSON.stringify({version:1,step:0,status:'skipped'}));localStorage.setItem('plan.store.v1','original-sentinel');localStorage.setItem('vkach.personal.store.v1','personal-sentinel');},{owner,token});
+ await ctx.addInitScript(({owner,token})=>{window.__AWAKENING_SYNC_FIXTURE__={synthetic:true,owner,token};localStorage.setItem('plan.awakening-lab.moments-mode.v1','off');localStorage.setItem('plan.awakening-lab.awakening.v1',JSON.stringify({version:1,step:0,status:'skipped'}));localStorage.setItem('plan.store.v1','original-sentinel');localStorage.setItem('vkach.personal.store.v1','personal-sentinel');},{owner,token});
  const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(String(e)));
  const ready=async p=>{await p.waitForFunction(()=>window.VkachAwakeningLab?.state()&&window.VkachAwakeningSyncLab&&window.__citadelShell);await p.waitForFunction(()=>document.querySelector('#citadel-live-rank').textContent!=='РАНГ …');};
  const docs=async p=>p.evaluate(async()=>{const d=await PlanAwakeningLabDB.read();d['cfg/new-awakening']=d['cfg/new-awakening-lab'];delete d['cfg/new-awakening-lab'];return d;});

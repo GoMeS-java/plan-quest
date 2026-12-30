@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import '../src/new-awakening-moments.js';
+const M=globalThis.VkachAwakeningMoments,d='2027-01-02',today='2027-02-20';
+const ranks={throne:1,observatory:5,rest:1,study:1,archive:10,forge:5,gatehouse:1,refectory:5,cloister:8,vault:20};
+const world={ranks,floors:[['throne','observatory'],['rest','study'],['archive','forge'],['gatehouse','refectory'],['cloister','vault']]};
+const p={epoch:'fixture',startDay:d,days:{[today]:{rituals:{wash:true,'teeth-am':true,unknown:true},steps:6000,meditationSeconds:300,reading:{s:{book:'secret',pages:10}},workouts:{home:{type:'home',notes:'secret'},gym:{type:'gym'}}}},journalDays:{[today]:true},journal:{a:{body:'SECRET_DIARY'}},weights:{[today]:17123},goals:{a:{title:'SECRET_GOAL'}},history:[{kind:'goal',key:'a',day:today}],phases:{reading:today,gym:today},seals:{'first-lines':today},weeks:{[today]:{test:true}}};
+const buys=Object.keys(ranks).flatMap(room=>[2,3].map(level=>({kind:'citadel-room',currency:'shards',item:'citadel-'+room+'-'+level,room,level,date:today})));
+const input={p,today,rank:20,world,buys,ward:{epoch:'fixture',stages:{2:today,3:today},items:{aw_linen:today}},collection:{epoch:'fixture',cosmetics:{frame:today},decor:{clock:today}},tree:{'body-1':today,'will-hidden-1':today},realm:[{id:'secret',title:'Печать',day:today}],legends:[{id:'echo01',title:'Эхо',day:today}],fate:[{id:'f01-0',title:'Осколок тайны',day:today}],logs:{food:[today],weight:[today],finance:[today]}};
+const original=JSON.stringify(input);const scenes=M.collect(input);
+assert.equal(JSON.stringify(input),original);
+assert.equal(scenes.filter(e=>e.kind==='upgrade').length,20);assert.equal(scenes.filter(e=>e.kind==='room').length,6);assert.equal(scenes.filter(e=>e.kind==='floor').length,4);assert.equal(scenes.filter(e=>e.kind==='rank').length,19);
+assert(!JSON.stringify(scenes).includes('SECRET'));assert(!JSON.stringify(scenes).includes('17123'));assert(!JSON.stringify(scenes).includes('6000'));
+assert.equal(scenes.filter(e=>e.kind==='micro').length,12);
+assert.equal(M.collect({...input,buys:[{...buys[1],currency:'abyss'},buys[3]]}).filter(e=>e.kind==='upgrade').length,0);
+assert(!M.collect({...input,ward:{...input.ward,epoch:'foreign'},collection:{...input.collection,epoch:'foreign'}}).some(e=>['wardrobe','garment','collection'].includes(e.kind)));
+const baseline=M.observe(null,p.epoch,[],today);assert.deepEqual(baseline.added,[]);
+const observed=M.observe(baseline.ledger,p.epoch,scenes,today);assert.equal(observed.added.length,scenes.length);assert.equal(observed.added[0].kind,'phase');
+assert.deepEqual(M.observe(observed.ledger,p.epoch,[],today).added,[]);
+assert.deepEqual(M.observe(observed.ledger,p.epoch,scenes,today).added,[]);
+assert.deepEqual(M.observe(observed.ledger,'new-epoch',scenes,today).added,[]);
+assert.deepEqual(M.observe(null,p.epoch,scenes,today).added,[]);
+const old={...scenes[0],id:'past',day:d};assert.deepEqual(M.observe(observed.ledger,p.epoch,[old],today).added,[]);
+for(const e of scenes){const seq=M.scenes(e),duration=seq.reduce((n,x)=>n+x.duration,0);assert(duration>=3000&&duration<=20000);assert(seq.every(s=>s.id&&s.line&&s.speaker));}
+const room=M.scenes(scenes.find(e=>e.id==='upgrade:rest:3'));assert.deepEqual(room.map(x=>x.level),[2,3]);
+assert.equal(M.scenes(scenes.find(e=>e.id==='rank:20'))[1].id,'moment-reconcile');
+console.log('PASS moments: all 20 purchased upgrades, 6 unlockable rooms, full wings, rank, wardrobe, tree, phases, seals, discoveries, micro actions, privacy, epoch and one-time playback projection');
