@@ -26,6 +26,21 @@ export function decodeProfile(principal,packet){
   if(value.epoch!==packet.epoch||canon(value)!==packet.body)fail('payload generation or canonical encoding mismatch');
   return value;
 }
+// Snapshot writes cannot silently erase the current generation or discard earned receipts.
+function validateTransition(active,next){
+  const before=active.docs['cfg/new-awakening']?.d,after=next.docs['cfg/new-awakening']?.d;
+  if(!before)return; // framework core also supports synthetic generic fixtures
+  if(!after||after.epoch!==before.epoch||after.startDay!==before.startDay)fail('history identity changed');
+  for(const key of Object.keys(active.docs))if(!Object.hasOwn(next.docs,key))fail('document omitted without tombstone');
+  for(const key of ['journalDays','seals','earnedDays']){
+    for(const [id,value] of Object.entries(before[key]||{})){
+      const retained=after[key]?.[id];if(key==='earnedDays'?!(typeof retained==='number'&&retained>=value):retained!==value)fail('earned receipt removed');
+    }
+  }
+  for(const [id,entry] of Object.entries(before.journal||{})){
+    const retained=after.journal?.[id];if(!retained||canon(retained.created)!==canon(entry.created))fail('journal history omitted or re-dated');
+  }
+}
 export async function writeProfile(principal,packet,expectedRevision,store){
   const uid=owner(principal),next=decodeProfile(principal,packet);
   if(!Number.isSafeInteger(expectedRevision)||next.revision!==expectedRevision+1)fail('invalid revision');
@@ -33,6 +48,7 @@ export async function writeProfile(principal,packet,expectedRevision,store){
     if(!vault?.active||vault.control?.epoch!==next.epoch)fail('obsolete generation');
     const active=envelope(vault.active,uid);
     if(active.epoch!==next.epoch||active.revision!==expectedRevision)fail('stale revision');
+    validateTransition(active,next);
     // Preserve archives and control. No endpoint in this core can invoke reset or archive import.
     return {...vault,active:next};
   });
