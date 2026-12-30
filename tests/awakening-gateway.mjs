@@ -14,3 +14,21 @@ await assert.rejects(writeProfile(owner,encodeProfile(profile('new',9)),4,store)
 const oldArchive=structuredClone(vault.archives);await writeProfile(owner,packet,4,store);assert.equal(vault.active.revision,5);assert.deepEqual(vault.archives,oldArchive);
 await assert.rejects(writeProfile(owner,packet,4,store));assert.equal(vault.active.revision,5);
 console.log('PASS trusted gateway core: owner/edition, canonical digest, embedded epoch, atomic compare-and-swap and retained archive');
+const A=globalThis.VkachNewAwakening,W=globalThis.VkachAwakeningWardrobe;
+let p=A.profile({epoch:'new',startDay:'2027-01-02',gymEarliest:'2027-02-01',stepGoal:6000});
+const docs=(p,l,outfit)=>({'cfg/new-awakening':{d:p,u:1},[W.PATH]:{d:l,u:1},'cfg/outfit':{d:outfit,u:1}});
+const starter=W.blank('new');
+vault.active=profile('new',5,docs(p,starter,W.DEFAULT));
+const write=(revision,docs)=>writeProfile(owner,encodeProfile(profile('new',revision,docs)),revision-1,store);
+await assert.rejects(write(6,docs(p,starter,{...W.DEFAULT,outer:'aw_royal'})),/locked outfit/);
+const forged={...starter,stage:2,stages:{2:'2027-01-16'},items:{knit_beige:'2027-01-16'}};
+await assert.rejects(write(6,docs(p,forged,W.DEFAULT)),/unearned garment/);
+const omitted=docs(p,starter,W.DEFAULT);delete omitted[W.PATH];await assert.rejects(write(6,omitted));
+for(let i=0;i<8;i++){const day=new Date(Date.parse(p.startDay)+i*86400000).toISOString().slice(0,10);p=A.apply(p,{epoch:p.epoch,day,type:'ritual',key:'wash',done:true});}
+p=A.apply(p,{epoch:p.epoch,day:'2027-01-16',type:'check',value:'normal'});
+p=A.apply(p,{epoch:p.epoch,day:'2027-01-16',type:'ritual',key:'wash',done:true});
+const earned=W.reconcile(p,'2027-01-16',starter);assert.equal(earned.stage,2);
+await write(6,docs(p,earned,{...W.DEFAULT,top:'knit_beige'}));
+await assert.rejects(write(7,docs(p,starter,W.DEFAULT)),/wardrobe stage removed/);
+await assert.rejects(write(7,docs(p,earned,{...W.DEFAULT,outer:'aw_royal'})),/locked outfit/);
+console.log('PASS candidate gateway wardrobe: rejects unearned tier, locked outfit, missing or revoked receipts; accepts earned outfit');

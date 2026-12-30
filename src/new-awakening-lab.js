@@ -151,12 +151,48 @@
  function treeRows(ledger,progress){const rows=VkachAscension.view(ledger,progress),hints={body:'Отмечай посильную активность в разные дни.',will:'Сохраняй ритм заботы о себе и личных записей.',mind:'Отмечай медитацию и чтение по готовности.',path:'Продвигайся по своим целям и этапам.',citadel:'Восстанавливай комнаты за Осколки судьбы.',capital:'Учитывай реальные накопления без обязательных пополнений.'};return rows.map(r=>({...r,nodes:r.nodes.map(n=>({...n,description:n.state==='open'?'Заклятие сохранило этот рубеж.':n.name==='Тайна Заклятия'||n.name==='Печать в тумане'?'Условия пока скрыты.':hints[r.id]||'Продолжай свой путь.',ready:false}))}));}
  function reconcileTree(){if(treeBusy||!state())return;const old=PlanSync._docs()[VkachAscension.path]?.d||{},next=A.treeUnlocks(state(),date(),purchases(),finance(),old);if(Object.keys(old.nodes||{}).length===Object.keys(next.nodes).length)return;treeBusy=true;PlanDB.runTransaction(tx=>{const p=tx.get(PATH),ledger=tx.get(VkachAscension.path)||{};if(!p)return;const today=date(),buys=tx.list('buys').map(x=>({...x,date:x.date||(x.ts?A.localDay(new Date(x.ts)):null)})),f=A.financeProjection(p,tx.list('tx'),tx.list('jar'),tx.list('items'),today);tx.set(VkachAscension.path,A.treeUnlocks(p,today,buys,f,ledger));}).finally(()=>{treeBusy=false;});}
  function achievementRows(){return Object.entries(state()?.seals||{}).filter(([id])=>sealInfo[id]).map(([id,d])=>({id:'awakening-'+id,kind:secretSeals.has(id)?'rare':'mark',name:sealNames[id],description:'Печати Пробуждения · '+sealInfo[id][1],direction:sealInfo[id][0],action:'Событие сохранено',date:d,points:1}));}
- function chronicleText(e){return e.kind==='start'?'День, когда Спящий решил пробудиться':e.kind==='journal'?'Есть личная запись':e.kind==='room'?'Улучшение Цитадели · ступень '+e.level:e.kind==='goal'?'Долгосрочная цель завершена':e.kind==='phase'?({reading:'Путь Знаний',gym:'Пробуждение Силы'}[e.key]||'Новая фаза'):sealNames[e.key]||'Печать Пробуждения';}
- function chronicle(){return state()?A.chronicle(state(),purchases()):[];}
+ function chronicleText(e){return e.kind==='clothing'?'Преображение героя · '+Ward.tiers[e.level-1]:e.kind==='start'?'День, когда Спящий решил пробудиться':e.kind==='journal'?'Есть личная запись':e.kind==='room'?'Улучшение Цитадели · ступень '+e.level:e.kind==='goal'?'Долгосрочная цель завершена':e.kind==='phase'?({reading:'Путь Знаний',gym:'Пробуждение Силы'}[e.key]||'Новая фаза'):sealNames[e.key]||'Печать Пробуждения';}
+ function chronicle(){if(!state())return [];return A.chronicle(state(),purchases()).concat(Object.entries(clothingLedger().stages).map(([level,day])=>({day,kind:'clothing',level:Number(level)}))).sort((a,b)=>b.day.localeCompare(a.day));}
 
+ const Ward=window.VkachAwakeningWardrobe;
+ function clothingLedger(){const p=state(),l=PlanSync._docs()[Ward.PATH]?.d;return Ward.validLedger(l,p)?l:Ward.blank(p?.epoch??'unstarted');}
+ function clothingStage(){return clothingLedger().stage;}
+ function clothingProof(read){
+   const realm=read.get('cfg/realm-achievements')?.unlocked||{},tree=read.get('cfg/ascension')?.nodes||{},fate=read.get('cfg/fate')?.entries||{};
+   return {rooms:new Set(read.list('buys').filter(b=>b.kind==='citadel-room'&&b.currency==='shards').map(b=>b.room)).size,capital:!!tree['capital-1'],realm,fateComplete:Object.values(fate).some(x=>Object.keys(x.pieces||{}).length===4)};
+ }
+ function documentReader(){return {get:k=>PlanSync._docs()[k]?.d,list:k=>records(k)};}
+ let clothingBusy=false;
+ function reconcileClothing(){
+   const p=state();if(!p||clothingBusy)return;
+   const current=PlanSync._docs()[Ward.PATH]?.d;if(current?.epoch===p.epoch&&!Ward.validLedger(current,p))return;const next=Ward.reconcile(p,date(),current,clothingProof(documentReader()));
+   if(JSON.stringify(current)===JSON.stringify(next))return;
+   clothingBusy=true;PlanDB.runTransaction(tx=>{const profile=tx.get(PATH);if(!profile)return;const old=tx.get(Ward.PATH),next=Ward.reconcile(profile,date(),old,clothingProof(tx));if(JSON.stringify(old)!==JSON.stringify(next))tx.set(Ward.PATH,next);}).finally(()=>{clothingBusy=false;});
+ }
+ function clothingItems(built,custom,shapes){
+   const available=Ward.available(clothingLedger());
+   return available.flatMap(m=>{const base=built.find(x=>x.id===m.id)||custom.find(x=>x.id===m.id)||m;if(!base.shape||!base.c)return [];return [{...base,...m,c:{...(shapes[base.shape]||{}),...base.c,...(m.c||{})},reward:false}];});
+ }
+ function clothingOutfit(saved){return Ward.resolve(clothingLedger(),saved);}
+ async function equipClothing(slot,id){
+   const status=document.getElementById('wardrobe-status');
+   try{await PlanDB.runTransaction(tx=>{const p=tx.get(PATH),l=tx.get(Ward.PATH);if(!p||l?.epoch!==p.epoch)throw Error('Гардероб закрыт');const current=tx.get('cfg/outfit')||{};tx.set('cfg/outfit',Ward.select(l,current,slot,id));});if(status)status.textContent='Экипировка сохранена.';}catch{if(status)status.textContent='Эта вещь ещё не открыта.';}
+ }
+ function rarityName(r){return ({ordinary:'Обычная',uncommon:'Необычная',rare:'Редкая',epic:'Эпическая',legendary:'Легендарная',mythic:'Мифическая'})[r]||'';}
+ function renderClothingGift(host){const l=clothingLedger(),arrivals=Ward.pending(l);if(!arrivals.length)return;const gift=make('div',null,host);gift.className='na-panel na-group';title(gift,'Дар Заклятия');text(gift,'На кровати лежит сложенная одежда. Заклятие заметило твой путь.');text(gift,arrivals.map(r=>Ward.byId(r.id).name).join(' · '));button(gift,'Открыть гардероб',()=>{window.__citadelShell.openSystem('wardrobe','Гардероб');document.getElementById('profile-wardrobe').open=true;});}
+ function renderClothing(){
+   const host=document.getElementById('profile-wardrobe'),l=clothingLedger();if(!host)return;
+   let panel=host.querySelector('.na-clothing');if(!panel){panel=make('div');panel.className='na-panel na-clothing';host.querySelector('summary').after(panel);}
+   const sig=JSON.stringify(l);if(panel.dataset.signature===sig)return;panel.dataset.signature=sig;panel.replaceChildren();
+   title(panel,Ward.tiers[l.stage-1]);text(panel,'Ступень гардероба '+l.stage+' из 5 · Открыто вещей: '+Ward.available(l).length);
+   if(l.stage===1)text(panel,'Гардероб запечатан до завершения первой адаптации. Начальная одежда останется в коллекции.');
+   else text(panel,'Заработанная одежда остаётся навсегда. Открытия не требуют Осколков судьбы.');
+   const arrivals=Ward.pending(l);
+   if(arrivals.length){const gift=group(panel,'clothing-gift','Дар Заклятия');text(gift,'В твоих покоях ждёт новое одеяние. Заклятие заметило твой путь.');for(const r of arrivals){const m=Ward.byId(r.id);const actual=document.querySelector('[data-item="'+r.id+'"] span');text(gift,m.name||actual?.textContent||'Новая вещь · '+rarityName(m.rarity));}button(gift,'Отметить дар полученным',()=>PlanDB.runTransaction(tx=>{const old=tx.get(Ward.PATH);if(old&&old.epoch===tx.get(PATH)?.epoch)tx.set(Ward.PATH,Ward.acknowledge(old));}));}
+ }
  function worldFacts(){return VkachAwakeningWorld.facts(state(),date());}
  function fateEvidence(){return VkachAwakeningWorld.fateEvidence(state(),date(),purchases());}
  function openForge(){window.__citadelShell.openSystem('week','Кузница · план недели');}
  function searchRows(){const p=state();if(!p)return [];const plan=A.plan(p,date());return [...plan.morning,...plan.evening,...plan.day,...plan.scheduled].map(k=>({tab:'today',label:names[k]||({journal:'Дневник Спящего',meditation:'Тишина разума',steps:'Ходьба',reading:'Путь Знаний','home-workout':'Домашняя тренировка','gym-workout':'Тренировка в зале','food-log':'Дневник питания'})[k]||k})).concat(Object.values(weekTasks).map(label=>({tab:'week',label})),Object.values(p.weeklyDefs||{}).filter(x=>!x.archived).map(x=>({tab:'week',label:x.title})),Object.values(p.goals||{}).filter(x=>x.status!=='archived').map(x=>({tab:'goals',label:x.title})),[{tab:'goals',label:'Динамика веса'},{tab:'goals',label:'Накопления'},{tab:'goals',label:'Посильная активность'}]);}
- window.VkachAwakeningLab=Object.freeze({worldFacts,fateEvidence,openForge,searchRows,PATH,ensure,state,event,render,renderBody,updateFood,economy,tree,renderFinance,chronicle,chronicleText,achievementRows,treeRows,reconcileTree,roomRituals,toggleRoomRitual,roomTasks,roomSavings,roomValue,resetRehearsal});
+ window.VkachAwakeningLab=Object.freeze({clothingLedger,clothingStage,clothingItems,clothingOutfit,equipClothing,reconcileClothing,renderClothing,renderClothingGift,rarityName,worldFacts,fateEvidence,openForge,searchRows,PATH,ensure,state,event,render,renderBody,updateFood,economy,tree,renderFinance,chronicle,chronicleText,achievementRows,treeRows,reconcileTree,roomRituals,toggleRoomRitual,roomTasks,roomSavings,roomValue,resetRehearsal});
 })();

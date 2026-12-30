@@ -8,7 +8,7 @@ root=Path(__file__).resolve().parents[1]; out=root/'awakening-lab'; src=root/'sr
 subprocess.run([sys.executable,'build.py','--test'],cwd=root,check=True,stdout=subprocess.DEVNULL)
 if out.exists(): shutil.rmtree(out)
 shutil.copytree(root/'android-test',out)
-for name in ['new-awakening.js','new-awakening-reset.js','new-awakening-start.js','new-awakening-start-lab.js','new-awakening-world.js','new-awakening-lab.js']:
+for name in ['new-awakening.js','new-awakening-reset.js','new-awakening-start.js','new-awakening-start-lab.js','new-awakening-world.js','new-awakening-wardrobe.js','new-awakening-lab.js']:
     shutil.copy(src/name,out/name)
 shutil.copy(src/'new-awakening-sync-lab.mjs',out/'new-awakening-sync-lab.mjs')
 shutil.copy(root/'cloud/awakening-candidate/sync-client.mjs',out/'awakening-sync-client.mjs')
@@ -17,7 +17,7 @@ def patch(old,new):
     global g
     if g.count(old)!=1: raise RuntimeError(f'Expected exactly one patch anchor: {old[:120]} ({g.count(old)})')
     g=g.replace(old,new,1)
-patch('<script src="localdb.js"></script>','<script src="localdb.js"></script><script src="new-awakening.js"></script><script src="new-awakening-reset.js"></script><script src="new-awakening-start.js"></script><script src="new-awakening-start-lab.js"></script><script src="new-awakening-world.js"></script><script src="new-awakening-lab.js"></script><script type="module" src="new-awakening-sync-lab.mjs"></script>')
+patch('<script src="localdb.js"></script>','<script src="localdb.js"></script><script src="new-awakening.js"></script><script src="new-awakening-reset.js"></script><script src="new-awakening-start.js"></script><script src="new-awakening-start-lab.js"></script><script src="new-awakening-world.js"></script><script src="new-awakening-wardrobe.js"></script><script src="new-awakening-lab.js"></script><script type="module" src="new-awakening-sync-lab.mjs"></script>')
 patch("  function activeIdx(k) {", "  function activeIdx(k) { return []; /* laboratory disables legacy daily rules */ }\n  function oldActiveIdx(k) {")
 patch('  function trialOf(k) {','  function trialOf(k) { return null; }\n  function oldTrialOf(k) {')
 patch('  function pointsInfo() {','  function pointsInfo() { if(window.VkachAwakeningLab){lastGI=VkachAwakeningWorld.presentation(VkachAwakeningLab.state(),dkey(new Date()));return VkachAwakeningLab.economy();}')
@@ -95,6 +95,33 @@ g=g.replace('ТЕСТОВАЯ ВЕРСИЯ · Отдельные сохране�
 # Guard before all app scripts. If mistakenly opened remotely, replace document
 # immediately. The local adapter and database also check configuration/origin.
 patch('<script src="config.js"></script>', '<script>if(!["localhost","127.0.0.1"].includes(location.hostname)){document.open();document.write("<!doctype html><title>Local test only</title><p>Local test only</p>");document.close();throw Error("Local test only");}</script><script src="config.js"></script>')
+# One shared sprite, wardrobe and portrait pipeline; only the lab changes.
+patch('  function allItems() {','  function allItems() { if(window.VkachAwakeningLab)return VkachAwakeningLab.clothingItems(BUILTIN,S.wardrobe,SHAPE_C);')
+patch('  function outfitIds() {','  function outfitIds() { if(window.VkachAwakeningLab)return VkachAwakeningLab.clothingOutfit(S.outfit);')
+patch("top: itemById(list, ids.top) || BUILTIN[0],","top: itemById(list, ids.top) || VkachAwakeningWardrobe.byId(VkachAwakeningWardrobe.DEFAULT.top),")
+patch("bottom: itemById(list, ids.bottom) || BUILTIN[3],","bottom: itemById(list, ids.bottom) || VkachAwakeningWardrobe.byId(VkachAwakeningWardrobe.DEFAULT.bottom),")
+patch('  function equipItem(slot,id){','  function equipItem(slot,id){ if(window.VkachAwakeningLab)return VkachAwakeningLab.equipClothing(slot,id);')
+patch('  function renderWardrobe() {','  function renderWardrobe() { VkachAwakeningLab.reconcileClothing();VkachAwakeningLab.renderClothing();')
+patch('var key = JSON.stringify([ids, bodyShapeNow, list.map(function (i) { return i.id; })]);','var key = JSON.stringify([ids, bodyShapeNow, list.map(function (i) { return i.id; }),VkachAwakeningLab.clothingStage()]);')
+patch("btn.type = 'button';btn.disabled=wardrobeSaving;btn.dataset.item=it.id;","btn.type = 'button';btn.disabled=wardrobeSaving||VkachAwakeningLab.clothingStage()<2;btn.dataset.item=it.id;")
+patch("        if(it.reward){btn.classList.add('is-achievement-reward');","        if(it.rarity){btn.dataset.rarity=it.rarity;btn.appendChild(el('small','wardrobe-reward',VkachAwakeningLab.rarityName(it.rarity)));} if(it.reward){btn.classList.add('is-achievement-reward');")
+patch('    drawSocks();','''    drawSocks();
+    if(o.bottom.detail==='rag'){
+      rect(6,48,13,48,C.skin2);rect(18,48,25,48,C.skin2);rect(4,49,13,50,C.skin);rect(18,49,27,50,C.skin);span(50,4,13,C.skin2);span(50,18,27,C.skin2);
+      [[5,44],[5,45],[6,46],[14,45],[17,46],[26,45],[25,46]].forEach(function(q){px(q[0],q[1],null);});span(43,8,11,C.skin2);px(9,44,C.skin);
+    }
+    if(o.top.detail==='rag'&&!o.outer){
+      [[2,25],[2,26],[3,31],[4,32],[29,27],[28,28],[26,32],[6,31],[8,31],[9,30],[23,31]].forEach(function(q){px(q[0],q[1],null);});
+      span(24,12,15,C.skin2);px(13,25,C.skin);span(28,19,21,o.top.c.shade);px(20,29,o.top.c.alt);
+    }
+    if(o.outer?.detail){var accent=o.outer.c.btn;
+      for(var yy=19;yy<=43;yy+=3){px(12,yy,accent);px(19,yy,accent);}
+      if(['silver','royal','rune'].includes(o.outer.detail)){
+        for(var yy=35;yy<=43;yy+=2){px(7,yy,accent);px(24,yy,accent);}
+        span(42,8,11,accent);span(42,20,23,accent);
+      }
+      if(o.outer.detail==='royal'){span(17,8,12,accent);span(17,19,23,accent);px(9,18,accent);px(22,18,accent);}
+    }''')
 # Connect all active presentation/entry points to the new profile.
 patch('  function forgeOpen(fromShortcut){','  function forgeOpen(fromShortcut){ if(window.VkachAwakeningLab){VkachAwakeningLab.openForge();return;}')
 patch('  function forgeSave(toggle){','  function forgeSave(toggle){ if(window.VkachAwakeningLab)return;')
@@ -154,6 +181,7 @@ food_ui.write_text(food_code)
 room_ui=out/'room-workspace.js';room_code=room_ui.read_text()
 room_code=room_code.replace(", ['smoking', 'Разрыв оков', 'сиг.']", "")
 room_code=room_code.replace("heading.append(node('strong',item.label),node('p','Серия: ' + item.streak + ' дн.','hint'));","heading.append(node('strong',item.label));")
+room_code=room_code.replace("if (room === 'rest') recovery();","if (room === 'rest') {window.VkachAwakeningLab?.renderClothingGift(body);recovery();}")
 room_ui.write_text(room_code)
 # Keep laboratory onboarding and weather preferences scoped to the lab, not Android test.
 guide=out/'awakening.js';r=guide.read_text().replace('plan.android-test.','plan.awakening-lab.')
@@ -189,5 +217,5 @@ pairs=[
 i=iter(pairs)
 r,n=re.subn(r"parts:\[\[.*?\]\]",lambda m:'parts:'+json.dumps([nextRow[j:j+2] for j in range(0,8,2)] if (nextRow:=next(i)) else []),r,count=5)
 assert n==5;fate.write_text(r)
-sw=out/'sw.js';s=sw.read_text().replace("'plan-shell-'","'plan-awakening-lab-shell-'");s=s.replace('var SHELL = [','var SHELL = ["new-awakening.js", "new-awakening-reset.js", "new-awakening-start.js", "new-awakening-start-lab.js", "new-awakening-world.js", "new-awakening-lab.js", "new-awakening-sync-lab.mjs", "awakening-sync-client.mjs", ');s=s.replace("  var url = new URL(req.url);","  var url = new URL(req.url);\n  if(url.origin===location.origin && url.pathname==='/profile')return;");digest=hashlib.sha256((g+''.join((out/n).read_text() for n in ['new-awakening.js','new-awakening-reset.js','new-awakening-start.js','new-awakening-start-lab.js','new-awakening-world.js','new-awakening-lab.js','new-awakening-sync-lab.mjs','awakening-sync-client.mjs','config.js','localdb.js','food-ui.js','room-workspace.js','realm-achievements.js','legends.js','fate.js','awakening.js','citadel-weather.js'])).encode()).hexdigest()[:10];s=re.sub(r"var VERSION = '[^']+';",f"var VERSION = '{digest}';",s,count=1);sw.write_text(s)
+sw=out/'sw.js';s=sw.read_text().replace("'plan-shell-'","'plan-awakening-lab-shell-'");s=s.replace('var SHELL = [','var SHELL = ["new-awakening.js", "new-awakening-reset.js", "new-awakening-start.js", "new-awakening-start-lab.js", "new-awakening-world.js", "new-awakening-wardrobe.js", "new-awakening-lab.js", "new-awakening-sync-lab.mjs", "awakening-sync-client.mjs", ');s=s.replace("  var url = new URL(req.url);","  var url = new URL(req.url);\n  if(url.origin===location.origin && url.pathname==='/profile')return;");digest=hashlib.sha256((g+''.join((out/n).read_text() for n in ['new-awakening.js','new-awakening-reset.js','new-awakening-start.js','new-awakening-start-lab.js','new-awakening-world.js','new-awakening-wardrobe.js','new-awakening-lab.js','new-awakening-sync-lab.mjs','awakening-sync-client.mjs','config.js','localdb.js','food-ui.js','room-workspace.js','realm-achievements.js','legends.js','fate.js','awakening.js','citadel-weather.js'])).encode()).hexdigest()[:10];s=re.sub(r"var VERSION = '[^']+';",f"var VERSION = '{digest}';",s,count=1);sw.write_text(s)
 print('Built test-only awakening-lab; serve only from fresh localhost origin; no docs changes.')
