@@ -8,7 +8,7 @@ root=Path(__file__).resolve().parents[1]; out=root/'awakening-lab'; src=root/'sr
 subprocess.run([sys.executable,'build.py','--test'],cwd=root,check=True,stdout=subprocess.DEVNULL)
 if out.exists(): shutil.rmtree(out)
 shutil.copytree(root/'android-test',out)
-for name in ['new-awakening.js','new-awakening-reset.js','new-awakening-start.js','new-awakening-start-lab.js','new-awakening-world.js','new-awakening-wardrobe.js','new-awakening-collection.js','new-awakening-atmosphere.js','new-awakening-atmosphere.css','new-awakening-lab.js']:
+for name in ['new-awakening.js','new-awakening-reset.js','new-awakening-start.js','new-awakening-start-lab.js','new-awakening-world.js','new-awakening-wardrobe.js','new-awakening-collection.js','new-awakening-atmosphere.js','new-awakening-atmosphere.css','new-awakening-prologue.js','new-awakening-prologue.css','new-awakening-lab.js']:
     shutil.copy(src/name,out/name)
 shutil.copy(src/'new-awakening-sync-lab.mjs',out/'new-awakening-sync-lab.mjs')
 shutil.copy(root/'cloud/awakening-candidate/sync-client.mjs',out/'awakening-sync-client.mjs')
@@ -17,7 +17,7 @@ def patch(old,new):
     global g
     if g.count(old)!=1: raise RuntimeError(f'Expected exactly one patch anchor: {old[:120]} ({g.count(old)})')
     g=g.replace(old,new,1)
-patch('<script src="localdb.js"></script>','<script src="localdb.js"></script><script src="new-awakening.js"></script><script src="new-awakening-reset.js"></script><script src="new-awakening-start.js"></script><script src="new-awakening-start-lab.js"></script><script src="new-awakening-world.js"></script><script src="new-awakening-wardrobe.js"></script><script src="new-awakening-collection.js"></script><script src="new-awakening-atmosphere.js"></script><script src="new-awakening-lab.js"></script><script type="module" src="new-awakening-sync-lab.mjs"></script>')
+patch('<script src="localdb.js"></script>','<script src="localdb.js"></script><script src="new-awakening.js"></script><script src="new-awakening-reset.js"></script><script src="new-awakening-start.js"></script><script src="new-awakening-start-lab.js"></script><script src="new-awakening-world.js"></script><script src="new-awakening-wardrobe.js"></script><script src="new-awakening-collection.js"></script><script src="new-awakening-atmosphere.js"></script><script src="new-awakening-prologue.js"></script><script src="new-awakening-lab.js"></script><script type="module" src="new-awakening-sync-lab.mjs"></script>')
 patch("  function activeIdx(k) {", "  function activeIdx(k) { return []; /* laboratory disables legacy daily rules */ }\n  function oldActiveIdx(k) {")
 patch('  function trialOf(k) {','  function trialOf(k) { return null; }\n  function oldTrialOf(k) {')
 patch('  function pointsInfo() {','  function pointsInfo() { if(window.VkachAwakeningLab){lastGI=VkachAwakeningWorld.presentation(VkachAwakeningLab.state(),dkey(new Date()));return VkachAwakeningLab.economy();}')
@@ -48,6 +48,7 @@ patch("if(loaded)abyssSchedule();", "if(loaded&&!window.VkachAwakeningLab)abyssS
 patch("var p=pointsInfo();shellStatus.textContent=", "var p=pointsInfo();shellStatus.textContent=") # checked stable anchor
 # Keep the existing transaction editor and use its records for the new savings projection.
 patch('  function renderMoney() {', '  function renderMoney() { if(window.VkachAwakeningLab)VkachAwakeningLab.renderFinance();')
+patch('<div id="chronicle-entries"></div>', '<button type="button" id="awakening-prologue-replay">Пересмотреть пролог · Враг в отражении</button><div id="chronicle-entries"></div>')
 patch('  function chronicleText(event){', "  function chronicleText(event){ if(event.kind==='awakening')return VkachAwakeningLab.chronicleText(event.entry);")
 patch('    chronicle.showModal();', '''    if(window.VkachAwakeningLab){
       var framesOnly=chronicleDays.filter(function(day){return day.frame;}).map(function(day){return {date:day.date,frame:day.frame,events:[]};});
@@ -56,7 +57,8 @@ patch('    chronicle.showModal();', '''    if(window.VkachAwakeningLab){
       chronicleDays=Array.from(byDay.values()).sort(function(a,b){return b.date.localeCompare(a.date);});
       var filter=$('chronicle-filter');if(!filter.querySelector('option[value=awakening]')){var choice=el('option',null,'Новое Пробуждение');choice.value='awakening';filter.appendChild(choice);}filter.value='all';
     }
-    chronicle.showModal();''')
+    chronicle.showModal();
+    $('awakening-prologue-replay').onclick=function(){VkachAwakeningLab.openPrologue();};''')
 # Existing achievement collection and profile showcase receive the new earned seals.
 patch("    return rows.sort(function(a,b){return b.date.localeCompare(a.date)||a.id.localeCompare(b.id);});", "    if(window.VkachAwakeningLab)rows.push(...VkachAwakeningLab.achievementRows());return rows.sort(function(a,b){return b.date.localeCompare(a.date)||a.id.localeCompare(b.id);});")
 patch('!!window.__COS_ALL,previews]);','!!window.__COS_ALL,previews,window.VkachAwakeningLab?.state()?.seals,window.VkachAwakeningLab?.visualLedger()]);')
@@ -96,6 +98,12 @@ g=g.replace('ТЕСТОВАЯ ВЕРСИЯ · Отдельные сохране�
 # immediately. The local adapter and database also check configuration/origin.
 patch('<script src="config.js"></script>', '<script>if(!["localhost","127.0.0.1"].includes(location.hostname)){document.open();document.write("<!doctype html><title>Local test only</title><p>Local test only</p>");document.close();throw Error("Local test only");}</script><script src="config.js"></script>')
 # One shared sprite, wardrobe and portrait pipeline; only the lab changes.
+patch('  function paintSprite(canvas, arr) {', """  window.__awakeningPrologueSprite=function(){
+    var prior=bodyShapeNow,priorGrid=g;
+    try{bodyShapeNow=1;return {width:W,height:H,pixels:buildSprite(outfitFrom(allItems(),VkachAwakeningWardrobe.DEFAULT))};}
+    finally{bodyShapeNow=prior;g=priorGrid;}
+  };
+  function paintSprite(canvas, arr) {""")
 patch('  function allItems() {','  function allItems() { if(window.VkachAwakeningLab)return VkachAwakeningLab.clothingItems(BUILTIN,S.wardrobe,SHAPE_C);')
 patch('  function outfitIds() {','  function outfitIds() { if(window.VkachAwakeningLab)return VkachAwakeningLab.clothingOutfit(S.outfit);')
 patch("top: itemById(list, ids.top) || BUILTIN[0],","top: itemById(list, ids.top) || VkachAwakeningWardrobe.byId(VkachAwakeningWardrobe.DEFAULT.top),")
@@ -137,7 +145,7 @@ g=g.replace("['cfg/look','cfg/outfit','cfg/citadel','cfg/realm-achievements'","[
 # Do not show raw unearned IDs or advertise collections that do not exist yet.
 g=g.replace('Коллекция пока пуста.','Коллекция пока пуста. Предметы появятся за рубежи Пробуждения.')
 # Narrative and lighting are a projection of earned stages, not daily scores.
-patch('</head>', '<link rel="stylesheet" href="new-awakening-atmosphere.css"></head>')
+patch('</head>', '<link rel="stylesheet" href="new-awakening-atmosphere.css"><link rel="stylesheet" href="new-awakening-prologue.css"></head>')
 patch('function citadelPublicInfo(id){', 'function citadelPublicInfo(id){if(window.VkachAwakeningLab)return citadelRoomOpen(id)?VkachAwakeningLab.ambientRoom(id,citadelRoomLevel(id)):"Помещение ещё не открыто.";')
 patch('function citadelObjectContext(){', 'function citadelObjectContext(){if(window.VkachAwakeningLab)return " "+VkachAwakeningLab.ambientRoom(citadelSelected,citadelRoomLevel(citadelSelected));')
 patch("text+=' '+person.name+': '+replies[person.key];", "text+=' '+person.name+': «'+VkachAwakeningLab.ambientResident(person.key,citadelNpcState(person).mode)+'»';")
@@ -273,5 +281,5 @@ r=r.replace("const version=treeState(frame?.tree)?2:1;","const version=frame?.aw
 r=r.replace("if(previous&&![1,version].includes(previous.version))return 'unsupported';","if(previous&&(![1,2,3].includes(previous.version)||previous.version>version))return 'unsupported';")
 r=r.replace("[1,2].includes(row?.d?.version)","[1,2,3].includes(row?.d?.version)")
 history.write_text(r)
-sw=out/'sw.js';s=sw.read_text().replace("'plan-shell-'","'plan-awakening-lab-shell-'");s=s.replace('var SHELL = [','var SHELL = ["new-awakening.js", "new-awakening-reset.js", "new-awakening-start.js", "new-awakening-start-lab.js", "new-awakening-world.js", "new-awakening-wardrobe.js", "new-awakening-collection.js", "new-awakening-atmosphere.js", "new-awakening-atmosphere.css", "new-awakening-lab.js", "new-awakening-sync-lab.mjs", "awakening-sync-client.mjs", ');s=s.replace("  var url = new URL(req.url);","  var url = new URL(req.url);\n  if(url.origin===location.origin && url.pathname==='/profile')return;");digest=hashlib.sha256((g+''.join((out/n).read_text() for n in ['new-awakening.js','new-awakening-reset.js','new-awakening-start.js','new-awakening-start-lab.js','new-awakening-world.js','new-awakening-wardrobe.js','new-awakening-collection.js','new-awakening-atmosphere.js','new-awakening-atmosphere.css','new-awakening-lab.js','new-awakening-sync-lab.mjs','awakening-sync-client.mjs','config.js','localdb.js','food-ui.js','room-workspace.js','realm-achievements.js','legends.js','fate.js','awakening.js','citadel-weather.js','world-history.js'])).encode()).hexdigest()[:10];s=re.sub(r"var VERSION = '[^']+';",f"var VERSION = '{digest}';",s,count=1);sw.write_text(s)
+sw=out/'sw.js';s=sw.read_text().replace("'plan-shell-'","'plan-awakening-lab-shell-'");s=s.replace('var SHELL = [','var SHELL = ["new-awakening.js", "new-awakening-reset.js", "new-awakening-start.js", "new-awakening-start-lab.js", "new-awakening-world.js", "new-awakening-wardrobe.js", "new-awakening-collection.js", "new-awakening-atmosphere.js", "new-awakening-atmosphere.css", "new-awakening-prologue.js", "new-awakening-prologue.css", "new-awakening-lab.js", "new-awakening-sync-lab.mjs", "awakening-sync-client.mjs", ');s=s.replace("  var url = new URL(req.url);","  var url = new URL(req.url);\n  if(url.origin===location.origin && url.pathname==='/profile')return;");digest=hashlib.sha256((g+''.join((out/n).read_text() for n in ['new-awakening.js','new-awakening-reset.js','new-awakening-start.js','new-awakening-start-lab.js','new-awakening-world.js','new-awakening-wardrobe.js','new-awakening-collection.js','new-awakening-atmosphere.js','new-awakening-atmosphere.css','new-awakening-prologue.js','new-awakening-prologue.css','new-awakening-lab.js','new-awakening-sync-lab.mjs','awakening-sync-client.mjs','config.js','localdb.js','food-ui.js','room-workspace.js','realm-achievements.js','legends.js','fate.js','awakening.js','citadel-weather.js','world-history.js'])).encode()).hexdigest()[:10];s=re.sub(r"var VERSION = '[^']+';",f"var VERSION = '{digest}';",s,count=1);sw.write_text(s)
 print('Built test-only awakening-lab; serve only from fresh localhost origin; no docs changes.')
