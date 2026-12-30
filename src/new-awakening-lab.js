@@ -216,9 +216,30 @@
    if(!panel){panel=make('p');panel.id='na-visual-progress';panel.className='na-muted';host.before(panel);}
    const l=visualLedger();panel.textContent='Оформлений получено: '+Object.keys(l.cosmetics).length+' · Предметов Убежища: '+Object.keys(l.decor).length+'. Новые вещи открываются за разные рубежи пути, а не за идеальные серии.';
  }
+ const Atmosphere=window.VkachAwakeningAtmosphere;
+ function ambientState(){return Atmosphere.project(state(),date(),clothingLedger(),purchases());}
+ function ambientRoom(room,level){return Atmosphere.room(ambientState(),room,level);}
+ function ambientResident(person,mode){return Atmosphere.resident(ambientState(),person,mode);}
+ function ambientRoute(key){
+   const routes={throne:['goals','Путь'],observatory:['today','Тишина разума','meditation'],rest:['today','Дневник Спящего','journal'],study:['today','Сегодня','today'],archive:['today','Путь Знаний','books'],forge:['today','Тренировки','workouts'],gatehouse:['today','Хранитель Равновесия','balance'],refectory:['food','Трапезная'],cloister:['today','Тишина разума','meditation'],vault:['shop','Казна'],guardian:['today','Хранитель Равновесия','balance'],archivist:state()?.phases.reading?['today','Путь Знаний','books']:['today','Дневник Спящего','journal'],smith:['wardrobe','Гардероб'],treasurer:['shop','Казна']};
+   const [tab,label,section]=routes[key]||routes.study;return {tab,label,section};
+ }
+ function openAmbientRoute(key){const route=ambientRoute(key);if(route.tab==='food')window.__citadelShell.openFood(false);else{window.__citadelShell.openSystem(route.tab,route.label);if(route.section)tab(route.section);}}
+ function renderAtmosphere(selected,rank){
+   const view=ambientState(),root=document.documentElement;
+   root.dataset.awakeningWorld=String(view.stage);root.dataset.awakeningRhythm=view.mode;root.dataset.awakeningPhase=view.phase;
+   const update=(scene,room,level,open)=>{if(!scene)return;if(!open){delete scene.dataset.awakeningLight;scene.style.removeProperty('--aw-light-power');scene.style.removeProperty('--aw-light-color');return;}const light=Atmosphere.light(view,room,level);scene.dataset.awakeningLight=String(view.stage);scene.style.setProperty('--aw-light-power',String(light.power));scene.style.setProperty('--aw-light-color',light.color);};
+   for(const scene of document.querySelectorAll('[data-croom]'))update(scene,scene.dataset.croom,Number(scene.dataset.roomLevel)||1,scene.dataset.revealed==='true');
+   const stage=document.getElementById('citadel-interior-stage');if(stage)update(stage,stage.dataset.room,Number(stage.dataset.level)||1,window.CitadelWorld.available(stage.dataset.room,rank));
+   const skyHost=document.querySelector('.citadel-sky');if(skyHost){let glow=skyHost.querySelector('.awakening-sky-glow');if(!glow){glow=make('span',null,skyHost);glow.className='awakening-sky-glow';glow.setAttribute('aria-hidden','true');}const light=Atmosphere.light(view,'throne',1);glow.style.setProperty('--aw-sky-power',String(light.skyPower));glow.style.setProperty('--aw-sky-color',light.sky);}
+   const summary=document.getElementById('citadel-summary');if(summary)summary.textContent='РАНГ '+rank+' · '+Atmosphere.label(view.stage);
+   const skyline=document.querySelector('.citadel-skyline');if(skyline&&skyline.firstChild?.nodeType===Node.TEXT_NODE)skyline.firstChild.nodeValue=Atmosphere.label(view.stage).toLocaleUpperCase('ru');
+   if(window.CitadelWorld.available(selected,rank)){const caption=document.getElementById('citadel-interior-caption');if(caption)caption.textContent=Atmosphere.room(view,selected,view.levels[selected]);}
+ }
+ function ambientHistoryActivity(day){const p=state(),r=p?.days[day];if(!r)return {steps:0,sets:0,reps:0,tasks:0};let sets=0,reps=0;for(const w of Object.values(r.workouts||{}))for(const e of w.exercises||[]){sets+=e.sets||0;reps+=(e.sets||0)*(e.reps||0);}return {steps:r.steps||0,sets,reps,tasks:Object.values(r.rituals||{}).filter(Boolean).length+Number(!!p.journalDays?.[day])};}
  function worldFacts(){return VkachAwakeningWorld.facts(state(),date());}
  function fateEvidence(){return VkachAwakeningWorld.fateEvidence(state(),date(),purchases());}
  function openForge(){window.__citadelShell.openSystem('week','Кузница · план недели');}
  function searchRows(){const p=state();if(!p)return [];const plan=A.plan(p,date());return [...plan.morning,...plan.evening,...plan.day,...plan.scheduled].map(k=>({tab:'today',label:names[k]||({journal:'Дневник Спящего',meditation:'Тишина разума',steps:'Ходьба',reading:'Путь Знаний','home-workout':'Домашняя тренировка','gym-workout':'Тренировка в зале','food-log':'Дневник питания'})[k]||k})).concat(Object.values(weekTasks).map(label=>({tab:'week',label})),Object.values(p.weeklyDefs||{}).filter(x=>!x.archived).map(x=>({tab:'week',label:x.title})),Object.values(p.goals||{}).filter(x=>x.status!=='archived').map(x=>({tab:'goals',label:x.title})),[{tab:'goals',label:'Динамика веса'},{tab:'goals',label:'Накопления'},{tab:'goals',label:'Посильная активность'}]);}
- window.VkachAwakeningLab=Object.freeze({visualLedger,visualCosmetics,visualShelter,reconcileCollections,equipVisual,collectionCategory,renderVisualProgress,clothingLedger,clothingStage,clothingItems,clothingOutfit,equipClothing,reconcileClothing,renderClothing,renderClothingGift,rarityName,worldFacts,fateEvidence,openForge,searchRows,PATH,ensure,state,event,render,renderBody,updateFood,economy,tree,renderFinance,chronicle,chronicleText,achievementRows,treeRows,reconcileTree,roomRituals,toggleRoomRitual,roomTasks,roomSavings,roomValue,resetRehearsal});
+ window.VkachAwakeningLab=Object.freeze({ambientState,ambientRoom,ambientResident,ambientRoute,openAmbientRoute,renderAtmosphere,ambientHistoryActivity,visualLedger,visualCosmetics,visualShelter,reconcileCollections,equipVisual,collectionCategory,renderVisualProgress,clothingLedger,clothingStage,clothingItems,clothingOutfit,equipClothing,reconcileClothing,renderClothing,renderClothingGift,rarityName,worldFacts,fateEvidence,openForge,searchRows,PATH,ensure,state,event,render,renderBody,updateFood,economy,tree,renderFinance,chronicle,chronicleText,achievementRows,treeRows,reconcileTree,roomRituals,toggleRoomRitual,roomTasks,roomSavings,roomValue,resetRehearsal});
 })();

@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import '../src/new-awakening.js';
+import '../src/new-awakening-world.js';
+import '../src/new-awakening-wardrobe.js';
+import '../src/new-awakening-atmosphere.js';
+const A=globalThis.VkachNewAwakening,W=globalThis.VkachAwakeningWardrobe,M=globalThis.VkachAwakeningAtmosphere;
+const d='2027-01-02',now='2027-02-20';
+let p=A.profile({epoch:'ambient-fixture',startDay:d,gymEarliest:'2027-02-01',stepGoal:6000});let ledger=W.blank(p.epoch);
+const initial=M.project(p,now,ledger);assert.equal(initial.stage,1);assert.equal(initial.phase,'breath');assert.equal(initial.restored,0);assert.equal(Object.keys(initial.levels).length,10);
+assert(M.light(initial,'rest',1).power>0);assert.equal(M.project({...p,journal:{fixture:{body:'SECRET'}},weights:{[d]:123},stepGoal:12000},now,ledger).stage,1);
+assert.deepEqual(M.project({...p,journal:{fixture:{body:'SECRET'}},weights:{[d]:123},readiness:'hard'},now,ledger),initial);
+const apply=(day,type,extra)=>{p=A.apply(p,{epoch:p.epoch,day,type,...extra});};
+for(let i=0;i<8;i++){const day=new Date(Date.parse(d)+i*86400000).toISOString().slice(0,10);apply(day,'ritual',{key:'wash',done:true});}
+apply('2027-01-16','check',{value:'normal'});apply('2027-01-16','ritual',{key:'wash',done:true});
+ledger=W.reconcile(p,'2027-01-16',ledger);assert.equal(ledger.stage,2);
+const built=[{kind:'citadel-room',currency:'shards',id:'citadel-rest-2',room:'rest',level:2},{kind:'citadel-room',currency:'abyss',id:'citadel-archive-2',room:'archive',level:2},{kind:'citadel-room',currency:'shards',id:'citadel-forge-3',room:'forge',level:3}];
+const next=M.project(p,now,ledger,built);assert.equal(next.stage,2);assert.equal(next.levels.rest,2);assert.equal(next.levels.archive,1);assert.equal(next.levels.forge,1);assert.equal(next.restored,1);
+assert(M.light(next,'rest',2).power>M.light(initial,'rest',1).power);assert(M.light(next,'rest',2).power>M.light(next,'rest',1).power);
+assert(M.room(next,'rest',2).includes('Первое улучшение'));assert(!M.room(next,'archive',1).includes('улучшение'));
+const recovery=M.project({...p,days:{},growthEvidence:{},mode:'recovery'},now,ledger,built);assert.equal(recovery.stage,2);assert.deepEqual(M.light(recovery,'rest',2),M.light(next,'rest',2));assert.match(M.resident(recovery,'guardian','work'),/передохнуть/);assert.equal(M.resident(recovery,'guardian','moving'),'');
+const learning=M.project({...p,phases:{reading:'2027-01-16',gym:null}},now,ledger);assert.equal(learning.phase,'knowledge');assert.match(M.resident(learning,'archivist','work'),/Путь Знаний/);
+assert.equal(M.project({...p,phases:{reading:null,gym:'2027-03-01'}},now,ledger).phase,'breath');
+assert.equal(M.project({...p,phases:{reading:null,gym:'2027-02-10'}},now,ledger).phase,'strength');
+assert.equal(M.project({...p,phases:{reading:null,gym:'2027-02-01'}},now,ledger).phase,'consolidation');
+assert.equal(M.project({...p,epoch:'new'},now,ledger).stage,1);
+const same=JSON.stringify(p);for(const id of M.rooms){M.room(next,id,next.levels[id]);M.light(next,id,next.levels[id]);}for(const key of ['guardian','archivist','smith','treasurer'])M.resident(next,key,'work');assert.equal(JSON.stringify(p),same);
+console.log('PASS atmosphere: existing ten rooms, earned visual progression, room receipt gating, recovery never dims, voluntary phases, no sensitive projection or writes');

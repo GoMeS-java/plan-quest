@@ -6,6 +6,10 @@ await page.waitForFunction(()=>PlanSync._docs()['cfg/awakening-wardrobe']?.d?.st
 await page.waitForFunction(()=>PlanSync._docs()['cfg/awakening-collection']?.d);
 assert.deepEqual(await page.evaluate(()=>VkachAwakeningLab.visualLedger().cosmetics),{});
 assert.equal(await page.evaluate(()=>VkachAwakeningLab.equipVisual('frame','fr_abyss')),false);
+await page.waitForFunction(()=>document.documentElement.dataset.awakeningWorld==='1');
+assert.equal(await page.evaluate(()=>document.querySelector('[data-croom=rest]').dataset.awakeningLight),'1');
+assert(await page.evaluate(()=>[...document.querySelectorAll('[data-croom].is-locked')].every(x=>!x.dataset.awakeningLight)));
+const initialGlow=await page.evaluate(()=>Number(document.querySelector('[data-croom=rest]').style.getPropertyValue('--aw-light-power')));
 assert.deepEqual(await page.evaluate(()=>VkachAwakeningLab.clothingOutfit(null)),{top:'aw_rag_top',bottom:'aw_rag_bottom',outer:'none'});
 assert.equal(await page.locator('#wd-top .witem').count(),1);assert(await page.locator('#wd-top .witem').isDisabled());
 await page.evaluate(()=>VkachAwakeningLab.equipClothing('top','knit_beige'));assert.equal(await page.evaluate(()=>PlanSync._docs()['cfg/outfit']?.d),undefined);
@@ -57,6 +61,8 @@ await page.locator('#profile-wardrobe').getByText('Пробудившийся',{
 await page.locator('#wd-top [data-item=knit_beige]').click();await page.waitForFunction(()=>PlanSync._docs()['cfg/outfit']?.d?.top==='knit_beige');
 await page.evaluate(()=>VkachAwakeningLab.equipClothing('outer','aw_royal'));assert.equal(await page.evaluate(()=>VkachAwakeningLab.clothingOutfit(PlanSync._docs()['cfg/outfit']?.d).outer),'none');
 await page.locator('#profile-wardrobe').getByRole('button',{name:'Отметить дар полученным'}).click();await page.waitForFunction(()=>VkachAwakeningWardrobe.pending(VkachAwakeningLab.clothingLedger()).length===0);
+await page.waitForFunction(()=>document.documentElement.dataset.awakeningWorld==='2');
+const laterGlow=await page.evaluate(()=>Number(document.querySelector('[data-croom=rest]').style.getPropertyValue('--aw-light-power')));assert(laterGlow>initialGlow);
 await page.evaluate(()=>VkachAwakeningLab.event('mode',{value:'recovery'}));await page.waitForFunction(()=>VkachAwakeningLab.state().mode==='recovery');assert.equal(await page.evaluate(()=>VkachAwakeningLab.clothingStage()),2);
 await page.waitForFunction(()=>VkachAwakeningLab.visualLedger().cosmetics.fr_wood);
 assert.equal(await page.evaluate(()=>VkachAwakeningLab.equipVisual('frame','fr_abyss')),false);
@@ -64,6 +70,12 @@ assert.equal(await page.evaluate(()=>VkachAwakeningLab.equipVisual('frame','fr_w
 await page.waitForFunction(()=>document.documentElement.dataset.rewardFrame==='wood');
 assert(await page.evaluate(()=>VkachAwakeningLab.visualLedger().decor.mirror));
 assert(await page.evaluate(()=>VkachAwakeningLab.chronicle().some(x=>x.kind==='visual')));
+await page.waitForFunction(()=>document.documentElement.dataset.awakeningRhythm==='recovery');
+assert.equal(await page.evaluate(()=>Number(document.querySelector('[data-croom=rest]').style.getPropertyValue('--aw-light-power'))),laterGlow);
+assert.equal(await page.evaluate(()=>document.documentElement.dataset.awakeningWorld),'2');
+// Private visual frame contains the actual stage and phase, not raw measurements or diary text.
+await page.waitForFunction(()=>Object.entries(PlanSync._docs()).some(([k,v])=>k.startsWith('world-history/')&&v.d?.frame?.awakening?.[0]===2));
+assert(await page.evaluate(()=>Object.entries(PlanSync._docs()).filter(([k])=>k.startsWith('world-history/')).every(([,v])=>v.d?.frame?.weight==null&&!JSON.stringify(v.d).includes('Тест записи без личных данных.'))));
 // Use the original room collection controls and renderer, not a second decoration interface.
 await page.evaluate(()=>{for(const id of ['achup','lvup','setup','trophy']){const n=document.getElementById(id);if(n)n.hidden=true;}window.__citadelShell.tutorialNavigate('overview');document.querySelector('[data-croom=rest]').click();document.querySelector('#citadel-enter').click();});
 await page.waitForFunction(()=>document.querySelector('#citadel-interior-stage').dataset.room==='rest'&&!document.querySelector('#citadel-interior').hidden);
@@ -74,5 +86,14 @@ await shelter.getByRole('button',{name:'Примерить · На стене'})
 await shelter.getByRole('button',{name:'Подтвердить'}).click();
 await page.waitForFunction(()=>PlanSync._docs()['cfg/shelter-items']?.d?.placements.clock?.room==='rest');
 assert(await page.evaluate(()=>VkachAwakeningLab.visualShelter(PlanSync._docs()['cfg/shelter-items'].d).placements.clock.slot==='wall'));
+// A resident uses the existing schedule/card and the new recovery narrative, without writing progress.
+await page.clock.setFixedTime(await page.evaluate(()=>new Date().setHours(12,5,0,0)));
+await page.waitForFunction(()=>document.querySelector('[data-resident=guardian] button'));
+const beforeTalk=await page.evaluate(()=>JSON.stringify(VkachAwakeningLab.state()));
+await page.evaluate(()=>document.querySelector('[data-resident=guardian] button').click());
+await page.waitForFunction(()=>document.querySelector('#citadel-npc-dialogue').textContent.includes('Можешь передохнуть'));
+assert.equal(await page.evaluate(()=>JSON.stringify(VkachAwakeningLab.state())),beforeTalk);
+await page.evaluate(()=>[...document.querySelectorAll('#citadel-npc-actions button')].find(x=>x.textContent==='Хранитель Равновесия').click());
+await page.locator('#today .na-panel').getByText('Хранитель Равновесия',{exact:true}).waitFor();
 assert.deepEqual(errors,[]);console.log('PASS integrated localhost lab, monotonic shards, disabled IRL store, diary and balance offline, independent storage sentinels');
 }finally{await browser.close();await new Promise(r=>server.close(r));}

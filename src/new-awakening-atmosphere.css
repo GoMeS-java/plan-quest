@@ -1,0 +1,14 @@
+/* Only the original Awakening lab loads this stylesheet. Weather and the room art
+   remain independent. Locked scenes are never illuminated by progress. */
+[data-awakening-world] .citadel-room:not(.is-locked)[data-awakening-light] .citadel-room-light,
+[data-awakening-world] .citadel-interior-stage[data-awakening-light] .citadel-room-light{
+ opacity:var(--aw-light-power);background:radial-gradient(ellipse at var(--light-x) var(--light-y),rgba(var(--aw-light-color),.48),transparent 45%);
+ transition:opacity .6s ease,background-color .6s ease;
+}
+[data-awakening-world] :is(.citadel-room:not(.is-locked),.citadel-interior-stage)[data-awakening-light] .citadel-light-source{
+ background:rgb(var(--aw-light-color));box-shadow:0 0 11px 3px rgba(var(--aw-light-color),.59);
+}
+.awakening-sky-glow{position:absolute;inset:0;pointer-events:none;z-index:0;opacity:var(--aw-sky-power,.12);background:radial-gradient(ellipse at 50% 95%,rgba(var(--aw-sky-color,100,110,162),.58),transparent 68%)}
+[data-awakening-world="4"] .awakening-sky-glow,[data-awakening-world="5"] .awakening-sky-glow{background:radial-gradient(ellipse at 50% 105%,rgba(var(--aw-sky-color),.82),transparent 68%),radial-gradient(ellipse at 20% 5%,rgba(var(--aw-sky-color),.14),transparent 44%)}
+[data-awakening-rhythm="recovery"] .citadel-interior-stage .citadel-light-source,[data-awakening-rhythm="light"] .citadel-interior-stage .citadel-light-source{animation:none}
+@media(prefers-reduced-motion:reduce){[data-awakening-world] .citadel-room-light{transition:none!important}}
