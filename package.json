@@ -35,7 +35,8 @@
     "test:awakening-lab": "python tools/build_awakening_lab.py && node tests/new-awakening-lab.mjs",
     "test:awakening-candidate-rules": "npm exec --yes --package=firebase-tools@15.35.0 -- firebase emulators:exec --config firebase.awakening-candidate.json --only auth,database --project demo-vkach-awakening-candidate \"node tests/awakening-candidate-rules.mjs\"",
     "test:awakening-sync-emulator": "npm exec --yes --package=firebase-tools@15.35.0 -- firebase emulators:exec --config firebase.awakening-candidate.json --only auth,database --project demo-vkach-awakening-candidate \"node tests/awakening-sync-cycle.mjs --emulator\"",
-    "test:awakening-sync-admin": "npm exec --yes --package=firebase-tools@15.35.0 -- firebase emulators:exec --config firebase.awakening-candidate.json --only auth,database --project demo-vkach-awakening-candidate \"node tests/awakening-sync-cycle.mjs --admin\""
+    "test:awakening-sync-admin": "npm exec --yes --package=firebase-tools@15.35.0 -- firebase emulators:exec --config firebase.awakening-candidate.json --only auth,database --project demo-vkach-awakening-candidate \"node tests/awakening-sync-cycle.mjs --admin\"",
+    "test:awakening-pwa-sync": "python tools/build_awakening_lab.py && node tests/awakening-pwa-sync.mjs"
   },
   "devDependencies": {
     "playwright": "1.62.1"

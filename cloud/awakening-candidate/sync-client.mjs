@@ -15,6 +15,12 @@ export function createSyncClient({owner,request,storage}){
   async function read(){const r=await request('GET');if(r.status!==200)throw Error('cloud read failed');return decode(r.body.packet,owner);}
   let tail=Promise.resolve();const sequence=fn=>{const next=tail.then(()=>storage.exclusive?storage.exclusive(fn):fn());tail=next.catch(()=>{});return next;};
   const actions={
+    async inspect(){return read();},
+    async bindExact(docs){
+      const local=await load();if(local.active||local.pending||local.conflict)throw Error('already paired');
+      const remote=await read();if(canon(remote.docs)!==canon(docs))throw Error('initial snapshot differs');
+      local.active=remote;await storage.save(local);return 'ok';
+    },
     async pull(){const local=await load(),remote=await read();
       if(local.pending||local.active&&local.active.epoch!==remote.epoch){local.conflict={remote,reason:local.active?.epoch!==remote.epoch?'generation':'pending'};await storage.save(local);return 'conflict';}
       if(local.active&&remote.revision<local.active.revision)return 'stale';

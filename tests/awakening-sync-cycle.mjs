@@ -75,7 +75,7 @@ try{
   let offline=false,loseAck=false;
   const c1=createSyncClient({owner:uid,storage:local1,request:async(m,b)=>{if(offline)throw Error('offline');const r=await call(m,b);if(loseAck&&m==='PUT'){loseAck=false;throw Error('ack lost');}return r;}});
   const c2=createSyncClient({owner:uid,storage:local2,request:call}),c3=createSyncClient({owner:uid,storage:local3,request:call});
-  assert.equal(await c1.pull(),'ok');assert.equal(await c2.pull(),'ok');assert.equal(await c3.pull(),'ok');
+  assert.deepEqual(await c1.inspect(),old);await assert.rejects(c1.bindExact(profile('fixture-old',1,'wrong initial snapshot').docs));assert.equal(await local1.load(),null);assert.equal(await c1.bindExact(old.docs),'ok');await assert.rejects(c1.bindExact(old.docs));assert.equal(await c2.pull(),'ok');assert.equal(await c3.pull(),'ok');
   await c1.stage(profile('fixture-old',2,'first saved update').docs);offline=true;assert.equal(await c1.flush(),'offline');assert((await local1.load()).pending);offline=false;loseAck=true;assert.equal(await c1.flush(),'offline');assert.equal(await c1.flush(),'ok');assert.equal((await store.read(uid)).active.revision,2);
   await c2.stage(profile('fixture-old',2,'stale work').docs);assert.equal(await c2.flush(),'conflict');assert((await local2.load()).pending);
   await assert.rejects(c2.acceptRemote());assert.equal(await c2.acceptRemote({confirmed:true}),'ok');assert.equal((await local2.load()).quarantine.length,1);
