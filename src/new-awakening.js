@@ -22,7 +22,7 @@
   function integer(n,min,max){number(n,min,max);if(!Number.isInteger(n))fail('invalid integer');return n;}
   function id(x){if(typeof x!=='string'||!/^[-a-zA-Z0-9_]{1,100}$/.test(x)||['__proto__','prototype','constructor'].includes(x))fail('invalid id');return x;}
   function str(x,max){if(typeof x!=='string'||x.length>max)fail('invalid text');return x;}
-  function stamp(at){const d=new Date(at);if(!Number.isFinite(d.getTime()))fail('invalid time');return {at:d.toISOString(),localDay:localDay(d),localTime:[d.getHours(),d.getMinutes()].map(n=>String(n).padStart(2,'0')).join(':'),offsetMinutes:-d.getTimezoneOffset(),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||null};}
+  function stamp(at){const d=new Date(at);if(!Number.isFinite(d.getTime()))fail('invalid time');return {at:d.toISOString(),localDay:localDay(d),localTime:[d.getHours(),d.getMinutes()].map(n=>String(n).padStart(2,'0')).join(':'),offsetMinutes:-d.getTimezoneOffset()||0,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||null};}
   function profile({epoch,startDay,gymEarliest,stepGoal,stepCeiling=stepGoal,startWeight=null,targetWeight=null,calorieBands=null}){
     id(epoch);dayNumber(startDay);dayNumber(gymEarliest);if(gymEarliest<startDay)fail('gym before start');
     integer(stepGoal,0,50000);integer(stepCeiling,stepGoal,50000);

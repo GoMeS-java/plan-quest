@@ -18,7 +18,7 @@ const store=makeVaultStore({
 });
 const server=createServer(async(req,res)=>{
  if(req.url==='/profile'){if(req.method==='PUT'){puts++;if(dropAck){dropAck=false;res.end=()=>{res.flushHeaders();res.write('{');setTimeout(()=>res.destroy(),40);return res;};}}return gateway(req,res);}
- try{const p=decodeURIComponent(new URL(req.url,'http://localhost').pathname);const file=resolve(dir,'.'+(p.endsWith('/')?p+'index.html':p));if(!file.startsWith(dir+sep))throw Error();res.setHeader('content-type',({'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.png':'image/png','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp'})[extname(file)]||'application/octet-stream');res.end(await readFile(file));}catch{res.writeHead(404);res.end();}
+ try{const p=decodeURIComponent(new URL(req.url,'http://localhost').pathname);const file=resolve(dir,'.'+(p.endsWith('/')?p+'index.html':p));if(!file.startsWith(dir+sep))throw Error();res.setHeader('content-type',({'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.png':'image/png','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp','.mp3':'audio/mpeg'})[extname(file)]||'application/octet-stream');res.end(await readFile(file));}catch{res.writeHead(404);res.end();}
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
 gateway=createGatewayHandler({verifyToken:async t=>{if(t!==token)throw Error('invalid fixture token');return {uid:owner,edition:'original-awakening'};},store,allowedOrigin:origin,testMode:true});
