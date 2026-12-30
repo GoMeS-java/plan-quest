@@ -64,6 +64,8 @@
   const details=node('details',host);node('summary',details,'Мгновения Восхождения');
   const controls=node('div',details,null,'na-row'),select=node('select',controls);select.setAttribute('aria-label','Автовоспроизведение кат-сцен');
   for(const [id,title] of [['all','Все сцены'],['major','Только важные'],['off','Только по запросу']]){const opt=node('option',select,title);opt.value=id;}select.value=mode();select.onchange=()=>setMode(select.value);
+  const cinema=root.VkachAwakeningCinematic;
+  const sound=node('button',controls,cinema.preference(localStorage)?'Звук: вкл.':'Звук: выкл.','na-button');sound.type='button';sound.setAttribute('aria-pressed',String(cinema.preference(localStorage)));sound.onclick=()=>{const on=!cinema.preference(localStorage);if(cinema.setPreference(localStorage,on)){sound.textContent=on?'Звук: вкл.':'Звук: выкл.';sound.setAttribute('aria-pressed',String(on));}};
   const skip=node('button',controls,'Пропустить очередь','na-button');skip.type='button';skip.onclick=skipQueue;
   const filter=node('select',details);filter.setAttribute('aria-label','Категория кат-сцен');
   for(const [id,title] of [['major','Важные события'],['micro','Ежедневные мгновения'],['all','Все события']]){const o=node('option',filter,title);o.value=id;}

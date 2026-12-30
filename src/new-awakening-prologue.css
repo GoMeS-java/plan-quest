@@ -60,3 +60,20 @@
 .ap-stage[data-scene=moment-build] .ap-moment-prop::before{content:"";position:absolute;left:40%;top:18%;width:22%;height:81%;background:#a17b51;border:1px solid #553d2b}
 .ap-stage[data-scene=moment-build] .ap-moment-prop::after{content:"";position:absolute;left:0;top:6%;width:100%;height:27%;background:linear-gradient(0deg,#504b58,#9b95a5);border:1px solid #23212a}
 @keyframes moment-hammer{0%,100%{transform:rotate(-30deg)}55%{transform:rotate(70deg)}}
+
+/* Shot choreography driven by elapsed playback time, including pause/skip. */
+.ap-stage[data-directed=true] .ap-shot-light{position:absolute;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at 50% 32%,#ffdba344,transparent 64%);opacity:var(--shot-light,0)}
+.ap-stage[data-directed=true] .ap-dust{position:absolute;left:55%;top:63%;width:0;height:0;z-index:4;pointer-events:none;opacity:var(--shot-sparks,0)}
+.ap-dust .ap-mote{position:absolute;left:0;top:0;width:4px;height:4px;background:#ffdea4;box-shadow:0 0 7px #dca35b;transform:translate(calc(var(--dx) * (1 - var(--shot-sparks,0))),calc(var(--dy) * (1 - var(--shot-sparks,0))));border-radius:1px}
+.ap-stage[data-directed=true]:is([data-scene=mirror],[data-scene=challenge],[data-scene=duel],[data-scene=fracture],[data-scene=fall],[data-scene=awake],[data-scene=moment-build],[data-scene=moment-restored],[data-scene=moment-door],[data-scene=moment-reconcile],[data-scene=moment-quiet]) .ap-hero{animation:none;transition:none;transform:translate(calc(var(--shot-hx,0)*1%),calc(var(--shot-hy,0)*1%)) rotate(calc(var(--shot-ha,0)*1deg));opacity:var(--shot-body,1)}
+.ap-stage[data-directed=true]:is([data-scene=mirror],[data-scene=challenge],[data-scene=duel],[data-scene=fracture],[data-scene=moment-reconcile]) .ap-double{animation:none;transition:none;transform:translate(calc(var(--shot-tx,0)*1%),calc(var(--shot-ty,0)*1%)) scaleX(-1) rotate(calc(var(--shot-ta,0)*1deg))}
+.ap-stage[data-directed=true]:is([data-scene=challenge],[data-scene=duel]) .ap-hero .ap-blade{transform:rotate(calc(var(--shot-blade,-60)*1deg))}
+.ap-stage[data-directed=true]:is([data-scene=challenge],[data-scene=duel]) .ap-double .ap-blade{transform:rotate(calc(var(--shot-tblade,-60)*1deg))}
+.ap-stage[data-directed=true][data-scene=duel] .ap-impact{animation:none;opacity:var(--shot-impact,0)}
+.ap-stage[data-directed=true][data-scene=duel] .ap-dust{left:50%;top:52%}
+.ap-stage[data-directed=true]:is([data-scene=fracture],[data-scene=fall]) .ap-fragment{animation:none;transform:translate(calc((var(--shot-scatter,0) - .5)*36px),calc(var(--shot-scatter,0)*-42px)) rotate(calc(var(--r) + var(--shot-scatter,0)*75deg));opacity:calc(.75 - var(--shot-scatter,0)*.45)}
+.ap-stage[data-directed=true][data-scene=moment-build] .ap-moment-prop{animation:none;transform:rotate(calc(var(--shot-blade,-30)*1deg))}
+.ap-stage[data-directed=true]:is([data-scene=moment-build],[data-scene=moment-restored]) .ap-room-art{animation:none;transform:scale(var(--shot-camera,1))}
+.ap-stage[data-directed=true][data-scene=moment-restored] .ap-moment-prop{animation:none;opacity:var(--shot-light,0)}
+.ap-controls button[aria-pressed=true]{border-color:#bca2dd;color:#f5e5ff}
+@media(prefers-reduced-motion:reduce){.ap-stage[data-directed=true] .ap-dust,.ap-stage[data-directed=true] .ap-shot-light{display:none}}

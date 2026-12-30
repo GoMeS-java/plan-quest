@@ -43,3 +43,14 @@ for(const room of Object.keys(A.roomRanks))for(const level of [2,3]){
 }
 assert.equal(context.citadelUpgradeOffer('rest',3),null);
 console.log('PASS generated lab UI: all 20 offers use the same price and rank contract as the candidate server');
+
+// Offline cinematic media is exclusively packaged by the isolated lab builder.
+const sw=readFileSync(new URL('../awakening-lab/sw.js',import.meta.url),'utf8');
+assert(generated.indexOf('src="new-awakening-cinematic.js"')<generated.indexOf('src="new-awakening-prologue.js"'));
+assert(sw.includes('"new-awakening-cinematic.js"'));
+for(const fx of ['mirror','clash','fracture','hammer','door','glow']){
+ const path='awakening-foley/'+fx+'.mp3';
+ assert(sw.includes('"assets/'+path+'"'));
+ assert.deepEqual(readFileSync(new URL('../awakening-lab/assets/'+path,import.meta.url)),readFileSync(new URL('../lab-assets/'+path,import.meta.url)));
+}
+console.log('PASS isolated cinematic bundle: script order, six exact offline media files, service worker precache');
