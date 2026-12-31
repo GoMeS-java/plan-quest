@@ -2,6 +2,7 @@
   'use strict';
 
   const model = root.VkachFood;
+  const compact = () => root.PLAN_CONFIG?.offlinePreview === true;
   const metrics = { kcal: 'ккал', protein: 'Белки', fat: 'Жиры', carbs: 'Углеводы' };
   const actions = { create: 'Добавлен', edit: 'Изменён', portion: 'Изменена порция', delete: 'Удалён', restore: 'Восстановлен' };
   const format = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
@@ -240,7 +241,7 @@
 
   function itemsEditor(items, catalog, changed, rerender, massLabel, mealAdd) {
     const list = element('div', null, 'food-stack');
-    if (mealAdd) list.append(librarySearch(catalog, row => mealAdd(model.fromCatalog(row), true)), remoteFoodSearch(mealAdd));
+    if (mealAdd) {const search = librarySearch(catalog, row => mealAdd(model.fromCatalog(row), true));if(compact())list.append(disclosure('Поиск в личной книге',search));else list.append(search,remoteFoodSearch(mealAdd));}
     items.forEach((row, index) => {
       const section = element('div', null, 'food-entry');
       section.dataset.foodPosition = row.id;
@@ -253,8 +254,8 @@
       }));
       const facts = element('div', null, 'food-stack');
       facts.hidden = row.mode === 'unknown';
-      facts.append(input('База КБЖУ, г', row.base, value => update('base', value), { decimal: true }),
-        nutrientFields(row.values, changed));
+      const base=input('База КБЖУ, г', row.base, value => update('base', value), { decimal: true });
+      if(compact())facts.append(nutrientFields(row.values,changed,['kcal']),disclosure('БЖУ и база расчёта',base,nutrientFields(row.values,changed,['protein','fat','carbs'])));else facts.append(base,nutrientFields(row.values,changed));
       section.append(heading, input('Название', row.name, value => update('name', value), { maxLength: 120 }),
         input(massLabel, row.grams, value => update('grams', value), { decimal: true }),
         select('Способ учёта', Object.entries(model.modes), row.mode, value => {
@@ -444,7 +445,7 @@
     function renderDay(day) {
       const view = summary(day);
       const total = element('section', null, 'food-entry');
-      total.append(element('strong', 'Записано ' + calorieLine(day)), breakdown(view.stats));
+      total.append(element('strong', 'Записано ' + calorieLine(day)));if(compact())total.append(disclosure('КБЖУ',breakdown(view.stats)));else total.append(breakdown(view.stats));
       if (view.kcal != null) {
         const rest = goal() - view.stats.metrics.kcal.sum;
         const estimate = view.stats.counts.estimate ? '≈ ' : '';
@@ -452,7 +453,7 @@
       } else {
         total.append(element('p', view.items.length ? 'Итог дня неизвестен: есть позиции без калорийности.' : 'Записей о питании пока нет.'));
       }
-      if (view.items.length) {
+      if (view.items.length && !compact()) {
         const c = view.stats.counts;
         total.append(element('small', 'Точно: ' + c.exact + ' · приблизительно: ' + c.estimate + ' (' + Math.round(100 * c.estimate / view.items.length) + '%) · без расчёта: ' + c.unknown));
       }
@@ -472,6 +473,7 @@
       for (const [kind, label] of Object.entries(model.kinds)) {
         const meals = view.meals.filter(row => row.kind === kind).sort((a, b) => a.created - b.created);
         const saved = draftFor(day, kind);
+        if(compact()&&day===today()&&!meals.length&&!saved)continue;
         const group = element('section', null, 'food-entry');
         const header = element('div', null, 'food-row');
         header.append(element('strong', label), button(saved ? 'Продолжить черновик' : 'Добавить', () => editorFor(day, kind)));
@@ -480,7 +482,7 @@
         const previous = get('meals').filter(row => !row.deleted && row.kind === kind && row.date < day)
           .sort((a, b) => b.date.localeCompare(a.date) || b.created - a.created)[0];
         if (previous && !saved) {
-          group.appendChild(button('Повторить приём от ' + dateText(previous.date),
+          const repeatHost=compact()?disclosure('Повторить прошлый приём'):group;if(compact())group.append(repeatHost);repeatHost.appendChild(button('Повторить приём от ' + dateText(previous.date),
             () => editorFor(day, kind, previous.items.map(row => ({ ...row, id: model.makeId() })))));
         }
         body.appendChild(group);
@@ -582,7 +584,7 @@
       title.tabIndex = -1;
       body.append(title, preview, itemsEditor(draft.items, catalog(), changed, render, 'Масса порции, г', addPosition));
       updatePreview();
-      body.append(button('Выйти из черновика', async () => { if (await leaveEditor()) render(); }),
+      const draftActions=compact()?disclosure('Действия с черновиком'):body;if(compact())body.append(draftActions);draftActions.append(button('Выйти из черновика', async () => { if (await leaveEditor()) render(); }),
         button('Удалить черновик', () => run(async () => {
           current.accepting = false;
           try {
@@ -754,11 +756,11 @@
 
     function chooseMeal() {
       const chooser = element('div', null, 'food-entry');
-      chooser.appendChild(element('strong', 'Выбери приём пищи'));
+      chooser.appendChild(element('strong', 'Приём пищи'));
       for (const [kind, label] of Object.entries(model.kinds)) {
-        chooser.appendChild(button(label, () => editorFor(today(), kind)));
+        chooser.appendChild(button(label, () => editorFor(today(), kind)));if(compact()){const previous=get('meals').filter(row=>!row.deleted&&row.kind===kind&&row.date<today()).sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created)[0];if(previous&&!draftFor(today(),kind))chooser.append(disclosure('Повторить · '+label,button(dateText(previous.date),()=>editorFor(today(),kind,previous.items.map(row=>({...row,id:model.makeId()}))))));}
       }
-      body.prepend(chooser);
+      if(compact()){chooser.append(button('‹ Дневник питания',()=>render()));body.replaceChildren(chooser);}else body.prepend(chooser);
       chooser.querySelector('button').focus();
       chooser.scrollIntoView({ block: 'nearest' });
       footer.hidden = true;

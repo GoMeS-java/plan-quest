@@ -72,3 +72,22 @@ body.citadel-shell-active .citadel-system-dialog .na-panel button.na-compact-bac
 body.citadel-shell-active .citadel-system-dialog .na-panel .na-compact-links button{font-weight:500;letter-spacing:0}
 .na-body[data-body-page="history"] .na-self-metric{flex-wrap:wrap}
 .na-body[data-body-page="history"] .na-self-metric small{display:block;flex-basis:100%;font-size:11px}
+
+/* Shared disclosure treatment across all secondary screens. */
+body.citadel-shell-active .citadel-system-dialog .na-panel .na-group:not([open]),
+body.citadel-shell-active .citadel-system-dialog .compact-existing:not([open]),
+body.citadel-shell-active .citadel-system-dialog .room-work-card:is(details):not([open]){
+ background:transparent;border:0;border-bottom:1px solid #44354f;border-radius:0;margin:0;padding:0;box-shadow:none
+}
+body.citadel-shell-active .citadel-system-dialog .na-panel .na-group>summary,
+.compact-existing>summary,body.citadel-shell-active .citadel-system-dialog .room-work-card:is(details)>summary{
+ min-height:44px;box-sizing:border-box;padding:12px 5px;color:#cfbadb;font-size:14px;font-weight:500;cursor:pointer
+}
+.compact-existing[open]{margin:5px 0;padding:0 6px 6px;border:1px solid #46384f;border-radius:5px}
+body.citadel-shell-active .citadel-system-dialog .na-panel .na-primary-action{display:block;width:100%;margin:8px 0!important;min-height:44px;background:linear-gradient(#50385b,#35263e);border-color:#9c7d9e;color:#ffe7c2}
+.na-panel[data-compact-section] .na-task-row{min-height:44px}
+.finance-form .finance-extra{flex-basis:100%;width:100%}
+#profile-cores[hidden],#profile-essence[hidden],.profile-stats>div[hidden]{display:none!important}
+#money .compact-existing .goal,#wardrobe .compact-existing .profile-journey{margin:4px 0}
+#food .food-entry{padding:9px;margin:5px 0}#food .food-entry details{margin:4px 0}#food details>summary{min-height:44px;box-sizing:border-box;padding:11px 5px}
+#food .food-nutrients{gap:5px}#food .food-library-search{padding:4px 0}

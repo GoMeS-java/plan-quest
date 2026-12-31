@@ -196,14 +196,14 @@
           const next = last.value + rate * 7;
           const maximum = ['habits','tasks'].includes(metric)?100:metric==='sleep'?1440:Infinity;
           if (next >= 0 && next <= maximum) estimate = 'Если тенденция сохранится, через неделю: около ' + format.format(next) + ' ' + unit + '.';
-          if (metric === 'weight' && rate) {
+          if (!root.PLAN_CONFIG?.offlinePreview && metric === 'weight' && rate) {
             const remaining = Math.ceil((weightGoal() - last.value) / rate);
             if (remaining > 0 && remaining <= 180) eta = 'До текущей цели по весу: примерно ' + remaining + ' дн. от последней записи.';
           }
         }
         const forecast = card('Оценка тенденции', node('p',estimate), node('p','Оценка по записям. Дальнейший результат может отличаться.','hint'));
         if (eta) forecast.append(node('p',eta));
-        body.append(forecast);
+        if(root.PLAN_CONFIG?.offlinePreview){const more=node('details',null,'room-work-card');more.append(node('summary','Оценка тенденции'),forecast);body.append(more);}else body.append(forecast);
       }
     }
     function openEditor(group, previous) {
@@ -277,7 +277,7 @@
     function ritualView() {
       const history = daysBack(today(),7);
       const list = rituals(history);
-      body.append(node('p','Отметки здесь и в «Заданиях» общие.','hint'));
+      if(!root.PLAN_CONFIG?.offlinePreview)body.append(node('p','Отметки здесь и в «Заданиях» общие.','hint'));
       if (!list.length) body.append(node('p','На сегодня нет доступных ритуалов.'));
       for (const item of list) {
         const done = button(item.done ? 'Снять отметку' : 'Выполнить',()=>toggleRitual(item.id));
@@ -288,7 +288,7 @@
           ...history.slice().reverse().map(key=>node('p',dateLabel(key) + ' · ' +
             (item.history[key] === true ? 'Выполнено' : item.history[key] === false ? 'Без отметки' : 'Недоступно'))));
         const heading = node('div',null,'room-ritual-heading');
-        heading.append(node('strong',item.label),node('p','Серия: ' + item.streak + ' дн.','hint'));
+        heading.append(node('strong',item.label),...(root.PLAN_CONFIG?.offlinePreview?[]:[node('p','Серия: ' + item.streak + ' дн.','hint')]));
         const view = node('section',null,'room-work-card room-ritual-card');
         view.append(heading,done,detail);
         body.append(view);
@@ -319,7 +319,10 @@
       const actions = node('div',null,'room-recovery-actions');
       actions.append(saveControl);
       if (current) actions.append(button('Удалить запись',()=>remove('recovery',current.date,expected,'Запись удалена.','Запись восстановлена')));
-      body.append(field('Дата записи',date),
+      if(root.PLAN_CONFIG?.offlinePreview){
+        const extras=node('details',null,'room-work-card');extras.append(node('summary','Дополнительные сведения'),field('Дата записи',date),field('Засыпание',asleep),field('Пробуждение',awake),field('Энергия от 1 до 5',energy),field('Заметка',note));
+        body.append(field('Длительность сна, минут',minutes),field('Самочувствие от 1 до 5',mood),actions,extras);
+      }else body.append(field('Дата записи',date),
         card('Сон и самочувствие',field('Длительность сна, минут',minutes),field('Засыпание',asleep),
           field('Пробуждение',awake),field('Самочувствие от 1 до 5',mood),field('Энергия от 1 до 5',energy),field('Заметка',note),actions));
       const dates = daysBack(today(),7);

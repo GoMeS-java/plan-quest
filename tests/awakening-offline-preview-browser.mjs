@@ -95,6 +95,22 @@ try{
  await body.getByRole('button',{name:'Настройки',exact:true}).click();await body.getByLabel('Стартовый вес (необязательно)').fill('95');await body.getByLabel('Личная цель (необязательно)').fill('85');await body.getByRole('button',{name:'Сохранить параметры'}).click();
  await p.waitForFunction(()=>VkachAwakeningLab.state().targetWeight===85);
  await body.getByRole('button',{name:'‹ Вес',exact:true}).click();assert.equal(await body.getByLabel('Стартовый вес (необязательно)').count(),0);
+ // Inspect every high-traffic secondary view without opening its optional controls.
+ await p.evaluate(()=>window.__citadelShell.openSystem('week','Задания недели'));
+ const week=p.locator('#week .na-panel');await week.getByRole('button',{name:'Обзор питания и веса',exact:true}).click();
+ await p.waitForFunction(()=>Object.values(VkachAwakeningLab.state().weeks).some(w=>w['nutrition-review']===true));
+ assert.equal(await week.getByLabel('Название',{exact:true}).isVisible(),false);
+ await week.getByText('＋ Новое задание',{exact:true}).click();await week.getByLabel('Название',{exact:true}).fill('Тестовая задача');await week.getByRole('button',{name:'Добавить',exact:true}).click();
+ await week.getByRole('button',{name:'Тестовая задача',exact:true}).waitFor();await week.getByRole('button',{name:'Тестовая задача',exact:true}).click();
+ await p.evaluate(()=>window.__citadelShell.openSystem('goals','Цели'));const goals=p.locator('#goals .na-panel');assert.equal(await goals.getByLabel('Название цели').isVisible(),false);await goals.getByText('＋ Новая цель',{exact:true}).click();await goals.getByLabel('Название цели').fill('Тестовая цель');await goals.getByRole('button',{name:'Добавить цель',exact:true}).click();await goals.getByText('Тестовая цель',{exact:true}).waitFor();
+ await p.evaluate(()=>window.__citadelShell.openSystem('today','Сегодня'));await panel.getByText('Другие разделы').click();await panel.getByRole('button',{name:'Тренировки',exact:true}).click();
+ assert.equal(await panel.getByLabel('Подходы (если выполнялись)').first().isVisible(),false);
+ assert.equal(await panel.getByLabel('Комментарий (необязательно)').isVisible(),false);
+ await panel.getByLabel('Фактическое время, мин.').fill('5');await panel.getByRole('button',{name:'Записать домашнюю тренировку'}).click();await p.waitForFunction(()=>Object.values(VkachAwakeningLab.state().days).some(d=>Object.values(d.workouts||{}).some(w=>w.minutes===5)));
+ await panel.getByRole('button',{name:'‹ Сегодня'}).click();await panel.getByText('Другие разделы').click();await panel.getByRole('button',{name:'Медитация',exact:true}).click();assert.equal(await panel.getByLabel('Продолжительность (мин.)').isVisible(),false);await panel.getByRole('button',{name:'Начать',exact:true}).click();await panel.getByRole('button',{name:'Пауза',exact:true}).waitFor();await panel.getByRole('button',{name:'Завершить',exact:true}).click();
+ await p.evaluate(()=>window.__citadelShell.openFood(false));const food=p.locator('#food');await food.getByRole('button',{name:'Добавить еду',exact:true}).click();await food.getByRole('button',{name:'‹ Дневник питания',exact:true}).click();await food.getByRole('button',{name:'Добавить еду',exact:true}).waitFor();
+ await p.evaluate(()=>window.__citadelShell.openSystem('money','Финансы'));const money=p.locator('#money');assert.equal(await money.locator('#log').isVisible(),false);await money.getByText('Операции',{exact:true}).click();assert.equal(await money.locator('#log').evaluate(n=>n.closest('details').open),true);
+ await p.evaluate(()=>window.__citadelShell.openSystem('wardrobe','Профиль'));assert.equal(await p.locator('#profile-portrait').evaluate(n=>n.open),false);
  await p.evaluate(()=>window.__citadelShell.openSystem('today','Сегодня'));
  await panel.getByText('Другие разделы').click();await panel.getByRole('button',{name:'Равновесие',exact:true}).click();
  await panel.getByText('Локальные данные',{exact:true}).click();await panel.getByRole('button',{name:'Скачать копию'}).click();await p.waitForFunction(()=>qaFiles.length===2);assert(await p.evaluate(async()=>{const v=JSON.parse(qaFiles[1].content);const docs=await PlanSync.validateBackup(v,true);return Object.keys(docs['cfg/new-awakening-lab'].d.journal).length===2;}));
