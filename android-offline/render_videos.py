@@ -120,12 +120,20 @@ def render(kind,room,t,duration,level=2):
 def encode(key,kind,room,duration,fx,level=2):
     path=dest/(key+'.mp4');audio=bundle/'assets/awakening-foley'/f'{fx}.mp3'
     delays=[0] if kind not in ('repair','prologue') else ([900,2200,3500,4800,6100] if kind=='repair' else [4200,7600,11000,14200])
-    audio_filter='[1:a]asplit='+str(len(delays))+''.join(f'[s{i}]' for i in range(len(delays)))+';'+''.join(f'[s{i}]adelay={delay}:all=1[a{i}];' for i,delay in enumerate(delays))+''.join(f'[a{i}]' for i in range(len(delays)))+f'amix=inputs={len(delays)}:normalize=0,apad,volume=0.55[outa]' if len(delays)>1 else '[1:a]apad,volume=0.55[outa]'
-    args=['ffmpeg','-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-i',str(audio),'-filter_complex',audio_filter,'-map','0:v','-map','[outa]','-t',str(duration),'-c:v','libx264','-preset','ultrafast','-crf','25','-pix_fmt','yuv420p','-profile:v','baseline','-c:a','aac','-b:a','64k','-movflags','+faststart','-threads','2',str(path)]
+    # Render a finite audio track separately. Mixing/padding inside the raw
+    # frame pipe can starve video input on some FFmpeg versions.
+    track=dest/(key+'.wav')
+    if len(delays)>1:
+        mix='[0:a]asplit='+str(len(delays))+''.join(f'[s{i}]' for i in range(len(delays)))+';'+''.join(f'[s{i}]adelay={delay}:all=1[a{i}];' for i,delay in enumerate(delays))+''.join(f'[a{i}]' for i in range(len(delays)))+f'amix=inputs={len(delays)}:normalize=0,apad=whole_dur={duration},atrim=duration={duration},volume=0.55[outa]'
+    else:mix=f'[0:a]apad=whole_dur={duration},atrim=duration={duration},volume=0.55[outa]'
+    subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-i',str(audio),'-filter_complex',mix,'-map','[outa]','-t',str(duration),'-ar','44100','-ac','2',str(track)],check=True)
+    args=['ffmpeg','-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-i',str(track),'-map','0:v','-map','1:a','-t',str(duration),'-c:v','libx264','-preset','ultrafast','-crf','25','-pix_fmt','yuv420p','-profile:v','baseline','-c:a','aac','-b:a','64k','-movflags','+faststart','-threads','2',str(path)]
     with subprocess.Popen(args,stdin=subprocess.PIPE) as p:
         for i in range(duration*FPS):p.stdin.write(render(kind,room,i/FPS,duration,level).tobytes())
         p.stdin.close()
         if p.wait():raise RuntimeError(key)
+    track.unlink()
+    if path.stat().st_size>8*1024*1024:raise RuntimeError('oversize video '+key)
     print(key,path.stat().st_size,flush=True)
 encode('prologue','prologue','throne',25,'clash')
 for r in rooms:
