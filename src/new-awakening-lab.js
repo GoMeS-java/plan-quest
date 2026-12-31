@@ -6,7 +6,7 @@
  if(!C?.awakeningLab||!C.testMode||C.cloudEnabled!==false||C.clientId||!['localhost','127.0.0.1'].includes(location.hostname))return;
  const A=window.VkachNewAwakening, PATH='cfg/new-awakening-lab', date=()=>A.localDay(), state=()=>PlanSync._docs()[PATH]?.d;
  let booting=false,activeTab='today',editId=null,search='',month='',selectedDay='',timerTick=null,renderKey='',pendingDraft=Promise.resolve();
- let todayFood=null,bodyFoodSummary=null,weightEdit=null,weightLimit=12,weightRange=90;const panels={}, openedGroups=new Map(), renderSignatures=new Map();
+ let todayFood=null,bodyFoodSummary=null,weightEdit=null,weightLimit=12,weightRange=90,bodyView='main';const panels={}, openedGroups=new Map(), renderSignatures=new Map();
  const names={'teeth-am':'Почистить зубы','wash':'Умыться','skin-am':'Уход за кожей','teeth-pm':'Почистить зубы','skin-pm':'Вечерний уход','shower':'Душ'};
  const sealNames={'first-breath':'Первый вдох','inner-silence':'Тишина внутри','first-lines':'Первые строки','open-book':'Открытая книга','first-book':'Первая прочитанная книга','strength':'Пробуждение Силы','return':'Возвращение','foundation':'Фундамент','keeper':'Хранитель Равновесия','reading-month':'Месяц чтения','journal-rhythm':'Чернила памяти'};
  const sealInfo={'first-breath':['Путь','Завершить первичное привыкание'],'foundation':['Воля','Освоить базовые ритуалы'],'inner-silence':['Разум','Записать пять минут медитации'],'first-lines':['Воля','Сохранить первую личную запись'],'open-book':['Разум','Начать чтение'],'first-book':['Разум','Завершить книгу'],'reading-month':['Разум','Поддерживать чтение на протяжении месяца'],'strength':['Тело','Освоить начальные занятия в зале'],'keeper':['Воля','Совместить отдых и возвращение к ритму'],'return':['Воля','Вернуться к привычкам после перерыва'],'journal-rhythm':['Воля','Сохранять личную историю в разные дни']};
@@ -20,11 +20,11 @@
  function title(parent,text){make('h3',text,parent);}
  function text(parent,t){const p=make('p',t,parent);p.className='na-muted';return p;}
  function row(parent){const d=make('div',null,parent);d.className='na-row';return d;}
- function group(parent,key,label){const d=make('details',null,parent);d.className='na-group';d.open=openedGroups.has(key)?openedGroups.get(key):true;d.ontoggle=()=>openedGroups.set(key,d.open);make('summary',label,d);return d;}
+ function group(parent,key,label){const d=make('details',null,parent);d.className='na-group';d.open=openedGroups.has(key)?openedGroups.get(key):!C.offlinePreview;d.ontoggle=()=>openedGroups.set(key,d.open);make('summary',label,d);return d;}
  function ensure(){if(state()||booting)return;booting=true;const d=date(),next=new Date();next.setMonth(next.getMonth()+1,1);PlanDB.runTransaction(tx=>{if(!tx.get(PATH))tx.set(PATH,A.profile({epoch:'lab-'+crypto.randomUUID(),startDay:d,gymEarliest:A.localDay(next),stepGoal:1000,stepCeiling:7000}));}).finally(()=>{booting=false;});}
  function event(type,extra={},day=date()){return PlanDB.runTransaction(tx=>{const p=tx.get(PATH);if(!p)throw Error('Тестовый профиль ещё не готов');const next=A.apply(p,{epoch:p.epoch,type,day,...extra});tx.set(PATH,next);return next;});}
  function openPrologue(fromStart=false){return window.VkachAwakeningPrologue?.open(window.__awakeningPrologueSprite?.(),{onFinish:fromStart?()=>window.__citadelShell?.tutorialNavigate('overview'):undefined});}
- function tab(t){activeTab=t;editId=null;renderKey='';render('today',true);}
+ function tab(t){activeTab=t;editId=null;renderKey='';render('today',true);if(compact){compactTitle(compactTitles[t]||'Сегодня');const p=panels.today;if(p)topOfPanel(p);}}
  function host(id){if(panels[id])return panels[id];const target=document.getElementById(id);if(!target)return null;Array.from(target.children).forEach(n=>{n.classList.add('na-legacy');n.inert=true;});const p=make('div',null,target);p.className='na-panel';panels[id]=p;return p;}
  function end(p){make('div',null,p).className='na-status';}
  async function resetRehearsal(){
@@ -36,8 +36,96 @@
    if(JSON.stringify(restored)!==JSON.stringify(old)||!inspection.readOnly||R.accepts(rotated.active,old)||Object.keys(rotated.active.docs).length!==1||A.economy(newProfile).earned!==0)throw Error('rehearsal failed');
    return true;
  }
+ // Native preview's compact navigation: one task page or one secondary page at a time.
+ const compact=C.offlinePreview===true;
+ const compactTitles={today:'Сегодня',progress:'Отчёт за 7 дней',chronicle:'Летопись',balance:'Равновесие',meditation:'Тишина Разума',books:'Чтение',workouts:'Тренировки',seals:'Печати Пробуждения'};
+ function compactTitle(label){const h=document.getElementById('citadel-system-title');if(h)h.textContent=label;}
+ function topOfPanel(p){const scroller=p.closest('.citadel-system-content');if(scroller)scroller.scrollTop=0;}
+ function compactBack(p,fn,label='Сегодня'){button(p,'‹ '+label,fn).classList.add('na-compact-back');}
+ function compactTask(parent,label,detail,fn,done){
+   const b=button(parent,null,fn,done===undefined?undefined:!!done);b.classList.add('na-task-row');
+   make('span',label,b).className='na-task-label';
+   if(detail)make('span',detail,b).className='na-task-value';
+   const mark=make('span',done===undefined?'›':done?'✓':'○',b);mark.className='na-task-mark';mark.setAttribute('aria-hidden','true');
+   b.setAttribute('aria-label',label+(detail?' · '+detail:''));
+   return b;
+ }
+ function compactSection(p,label,summary){const section=make('section',null,p);section.className='na-compact-section';const h=make('div',null,section);h.className='na-compact-heading';make('h3',label,h);if(summary)make('small',summary,h);return section;}
+ function compactLinkGrid(p){const links=make('div',null,p);links.className='na-compact-links';
+   button(links,'Отчёт за 7 дней',()=>tab('progress'));button(links,'Вес',()=>window.__citadelShell.openSystem('diet','Вес'));button(links,'Летопись',()=>tab('chronicle'));
+   const more=make('details',null,p);more.className='na-nav-more';make('summary','Другие разделы',more);const sub=make('div',null,more);sub.className='na-compact-links na-compact-more';
+   for(const [id,label] of [['balance','Равновесие'],['meditation','Медитация'],['books','Книги'],['workouts','Тренировки'],['seals','Печати']])button(sub,label,()=>tab(id));
+   button(sub,'Задания недели',()=>window.__citadelShell.openSystem('week','Задания недели'));
+   button(sub,'Долгосрочные цели',()=>window.__citadelShell.openSystem('goals','Цели'));
+ }
+ function compactToday(p,profile){
+   const plan=A.plan(profile,date()),record=profile.days[date()]||{rituals:{}};
+   const head=make('div',null,p);head.className='na-compact-phase';make('span',A.phaseLabel(profile,date()),head);button(head,modes[profile.mode],()=>tab('balance'));
+   const notices=A.reminderList(profile,date(),new Date().getHours());if(notices.length)text(p,notices.map(k=>reminderNames[k]).join(' · '));
+   function ritual(key,label){
+     const completed=plan[key].filter(id=>id==='journal'?plan.journalDone:record.rituals[id]).length;
+     const section=compactSection(p,label,completed+'/'+plan[key].length);
+     for(const id of plan[key]){
+       if(id==='journal')compactTask(section,'Дневник',plan.journalDone?'Запись есть':'',()=>tab('journal'),plan.journalDone);
+       else compactTask(section,names[id],'',()=>event('ritual',{key:id,done:!record.rituals[id]}),!!record.rituals[id]);
+     }
+   }
+   ritual('morning','Утро');
+   if(plan.day.length||plan.optional.includes('steps')){
+     const day=compactSection(p,'День');
+     if(plan.day.includes('steps')||plan.optional.includes('steps')){
+       const steps=make('details',null,day);steps.className='na-step-entry';
+       const summary=make('summary',null,steps);make('span','Шаги',summary);make('span',(record.steps??0).toLocaleString('ru-RU')+' / '+profile.stepGoal.toLocaleString('ru-RU')+(plan.stepsDone?' ✓':''),summary).className='na-task-value';summary.setAttribute('aria-label','Шаги: внести или исправить');
+       const form=make('div',null,steps);form.className='na-inline-entry';const input=field(form,'Фактические шаги',record.steps,'number');input.inputMode='numeric';
+       button(form,'Сохранить',()=>{if(input.value==='')throw Error('Введите количество');return event('steps',{amount:Number(input.value)});});
+     }
+     compactTask(day,'Питание',todayFood?.complete?'Заполнено':todayFood?.items?'Есть записи':'',()=>window.__citadelShell.openFood(true),!!todayFood?.complete);
+     if(plan.day.includes('meditation'))compactTask(day,'Медитация',plan.meditationDone?'Выполнено':(profile.meditationTarget??300)/60+' мин',()=>tab('meditation'),plan.meditationDone);
+   }
+   ritual('evening','Вечер');
+   if(plan.optional.includes('journal'))compactTask(p,'Дневник','По желанию',()=>tab('journal'),plan.journalDone);
+   if(plan.scheduled.length){const s=compactSection(p,'По расписанию');
+     if(plan.scheduled.includes('home-workout'))compactTask(s,'Домашняя тренировка','',()=>tab('workouts'),plan.workoutDone);
+     if(plan.scheduled.includes('gym-workout'))compactTask(s,'Тренировка в зале','',()=>tab('workouts'),plan.workoutDone);
+     if(plan.scheduled.includes('reading'))compactTask(s,'Чтение',plan.readingPages+'/10 стр.',()=>tab('books'),plan.readingPages>=10);
+   }
+   compactLinkGrid(p);
+ }
+ function compactReport(p,prof){
+   const v=personalProgress(prof),w=v.week;const list=make('dl',null,p);list.className='na-report-list';
+   function datum(label,value){const r=make('div',null,list);make('dt',label,r);make('dd',value,r);}
+   datum('Дни заботы',String(w.care));datum('Шаги · среднее',w.stepMean===null?'Нет замеров':w.stepMean.toLocaleString('ru-RU')+' ('+w.steps+' дн.)');datum('Тренировки',String(w.sessions));datum('Питание · дней',String(w.food));datum('Медитация',Math.floor(w.meditation/60)+' мин');datum('Дневник · записанных дней',String(w.journal));if(prof.phases.reading)datum('Чтение',w.pages+' стр.');
+   const weight=compactSection(p,'Вес');
+   compactTask(weight,'Последний замер',v.weight.current===null?'Нет записи':kg(v.weight.current),()=>window.__citadelShell.openSystem('diet','Вес'));
+   if(v.weight.change!==null)text(weight,'От старта: '+signed(v.weight.change));
+   const links=make('div',null,p);links.className='na-compact-links';
+   button(links,'Задания недели',()=>window.__citadelShell.openSystem('week','Задания недели'));
+   button(links,'Тренировки',()=>tab('workouts'));button(links,'Равновесие',()=>tab('balance'));
+ }
+ function compactChronicle(p,prof){
+   const v=personalProgress(prof),story=compactSection(p,'История Спящего');
+   for(const c of v.story.filter(c=>c.day))compactTask(story,c.title,c.day,()=>VkachAwakeningMomentsLab.replay('chapter:'+c.id));
+   if(!v.story.some(c=>c.day))text(story,'Главы пока не открыты.');
+   const archive=make('div',null,p);archive.className='na-compact-archive';window.VkachAwakeningMomentsLab?.renderArchive(archive);
+   button(p,'Пересмотреть пролог',openPrologue);
+   const events=group(p,'compact-chronicle-events','События');events.open=openedGroups.get('compact-chronicle-events')===true;
+   for(const e of chronicle())if(e.kind!=='chapter')text(events,e.day+' · '+chronicleText(e));
+   const build=A.construction(prof,purchases());
+   const castle=group(p,'compact-citadel','Цитадель · '+build.built+'/'+build.total+' улучшений');castle.open=openedGroups.get('compact-citadel')===true;
+   text(castle,'Ранг '+build.wallet.L+' · '+build.wallet.avail+' осколков');
+   const next=build.offers[0];if(next)text(castle,window.CitadelWorld.names[next.room]+' · ранг '+next.rank+' · '+next.cost+' осколков');
+   button(p,'Печати Пробуждения',()=>tab('seals'));
+ }
  function todayPanel(p,profile){
+  if(compact){
+   p.dataset.compactPage=activeTab;
+   if(activeTab==='today'){compactToday(p,profile);return;}
+   compactBack(p,()=>tab('today'));
+   if(activeTab==='progress'){compactReport(p,profile);return;}
+   if(activeTab==='chronicle'){compactChronicle(p,profile);return;}
+  }else{
   title(p,A.phaseLabel(profile,date()));text(p,date()+' · '+modes[profile.mode]);const nav=row(p);for(const [id,label] of [['today','Сегодня'],['progress','Мой прогресс'],['meditation','Тишина'],['journal','Дневник'],['balance','Равновесие'],['books','Книги'],['workouts','Тренировки'],['seals','Печати']])button(nav,label,()=>tab(id),activeTab===id);
+  }
   if(activeTab==='today'){
    progressSummary(p,profile);
    const plan=A.plan(profile,date()),notices=A.reminderList(profile,date(),new Date().getHours());if(notices.length)text(p,'Напоминания: '+notices.map(k=>reminderNames[k]).join(' · '));const record=profile.days[date()]||{rituals:{}};
@@ -49,10 +137,10 @@
   }else if(activeTab==='progress'){
    progressPanel(p,profile);
   }else if(activeTab==='balance'){
-   title(p,'Хранитель Равновесия');const momentPrefs=make('div',null,p);window.VkachAwakeningMomentsLab?.renderArchive(momentPrefs);text(p,'Как тебе текущий ритм? Оценка для повышения нагрузки действует 7 дней.');const r=row(p);for(const [id,label] of [['easy','Легко'],['normal','Нормально'],['hard','Тяжело']])button(r,label,()=>event('check',{value:id}),profile.readiness===id);
+   if(!compact)title(p,'Хранитель Равновесия');if(!compact){const momentPrefs=make('div',null,p);window.VkachAwakeningMomentsLab?.renderArchive(momentPrefs);}text(p,'Как тебе текущий ритм? Оценка для повышения нагрузки действует 7 дней.');const r=row(p);for(const [id,label] of [['easy','Легко'],['normal','Нормально'],['hard','Тяжело']])button(r,label,()=>event('check',{value:id}),profile.readiness===id);
    title(p,'Режим дня');const m=row(p);for(const [id,label] of Object.entries(modes))button(m,label,()=>event('mode',{value:id}),profile.mode===id);
-   for(const [id,label] of [['reading','Путь Знаний'],['gym','Пробуждение Силы']]){title(p,label);if(profile.phases[id])text(p,'Открыто добровольно');else if(A.eligible(profile,id,date())){button(p,'Начать',()=>event('activate',{kind:id,confirmed:true}));button(p,'Отложить на неделю',()=>event('phase-defer',{kind:id,days:7}));button(p,'Продлить адаптацию',()=>event('phase-defer',{kind:id,days:14}));}else text(p,'Не требуется сейчас');}
-   const next=A.nextStep(profile,date());if(next!==null)button(p,'Принять новый ориентир '+next,()=>event('step-goal',{amount:next,confirmed:true}));const i=field(p,'Облегчить ориентир шагов',profile.stepGoal,'number');button(p,'Сохранить',()=>event('step-goal',{amount:Number(i.value)}));
+   for(const [id,label] of [['reading','Путь Знаний'],['gym','Пробуждение Силы']]){if(compact&&!profile.phases[id]&&!A.eligible(profile,id,date()))continue;title(p,label);if(profile.phases[id])text(p,'Открыто добровольно');else if(A.eligible(profile,id,date())){button(p,'Начать',()=>event('activate',{kind:id,confirmed:true}));button(p,'Отложить на неделю',()=>event('phase-defer',{kind:id,days:7}));button(p,'Продлить адаптацию',()=>event('phase-defer',{kind:id,days:14}));}else text(p,'Не требуется сейчас');}
+   const next=A.nextStep(profile,date());if(next!==null)button(p,'Принять новый ориентир '+next,()=>event('step-goal',{amount:next,confirmed:true}));const stepsSettings=compact?group(p,'compact-step-settings','Ориентир шагов'):p;const i=field(stepsSettings,'Облегчить ориентир шагов',profile.stepGoal,'number');button(stepsSettings,'Сохранить',()=>event('step-goal',{amount:Number(i.value)}));
    const reset=group(p,'reset-rehearsal','Проверка нового старта');text(reset,'Только искусственный пример. Активные записи не читаются, не изменяются и не удаляются.');const result=text(reset,'');button(reset,'Проверить резервную копию и новое начало',async()=>{await resetRehearsal();result.textContent='Копия проверена · восстановление из архива проверено · старое поколение отвергнуто.';});
    if(window.VkachAwakeningStartLab){
      const start=group(p,'start-vault','Новое Пробуждение · репетиция');
@@ -74,7 +162,7 @@
      refresh().catch(()=>{indicator.textContent='Хранилище синхронизации недоступно.';});
      button(sync,'Синхронизировать тестовый профиль',async()=>{indicator.textContent='Проверка…';try{indicator.textContent=labels[await VkachAwakeningSyncLab.run()]||'Проверка остановлена.';}catch{indicator.textContent='Синхронизация остановлена. Локальные записи не изменены.';}});
    }
-   title(p,'Личные напоминания');text(p,'По умолчанию выключены. Показываются в разделе «Сегодня», когда приложение открыто.');for(const [key,label] of Object.entries(reminderNames))button(p,label,()=>event('reminder',{key,enabled:!profile.reminders[key]}),!!profile.reminders[key]);
+   const reminders=compact?group(p,'compact-reminders','Личные напоминания'):p;if(!compact)title(p,'Личные напоминания');text(reminders,'По умолчанию выключены. Показываются в разделе «Сегодня», когда приложение открыто.');for(const [key,label] of Object.entries(reminderNames))button(reminders,label,()=>event('reminder',{key,enabled:!profile.reminders[key]}),!!profile.reminders[key]);
   }else if(activeTab==='meditation'){
    title(p,'Тишина Разума');text(p,(profile.meditationTarget??300)/60+' мин — личный ориентир. Завершить можно раньше.');const target=field(p,'Продолжительность (мин.)',(profile.meditationTarget??300)/60,'number');button(p,'Сохранить ориентир',()=>event('meditation-target',{seconds:Number(target.value)*60}));const output=make('div','00:00',p);output.className='na-clock';const controls=row(p);button(controls,'Старт',()=>timerAction('start'));button(controls,'Пауза',()=>timerAction('pause'));button(controls,'Продолжить',()=>timerAction('resume'));button(controls,'Завершить',()=>timerAction('finish'));const tick=()=>{const t=state()?.timer?.state,sec=t?A.elapsed(t,Date.now()):0;output.textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');};tick();timerTick=setInterval(tick,250);text(p,'Фактически сегодня: '+(profile.days[date()]?.meditationSeconds??0)+' сек.');
   }else if(activeTab==='journal'){
@@ -107,8 +195,8 @@
    if(profile.exerciseFocus){text(focus,labels[profile.exerciseFocus.exercise]+' · '+focusLabels[profile.exerciseFocus.focus]);text(focus,'Только одно направление. Не нужно повышать объём автоматически.');for(const [result,label] of [['keep','Закрепить и завершить'],['ease','Облегчить'],['defer','Отложить']])button(focus,label,()=>event('exercise-focus-close',{result}));}
    else{const choices=A.exerciseProposal(profile,date());if(choices.length){text(focus,'Если готов, выбери одно упражнение и одно направление. Можно ничего не менять.');const exercise=make('select',null,make('label','Упражнение для прогрессии',focus));for(const kind of choices){const opt=make('option',labels[kind],exercise);opt.value=kind;}const direction=make('select',null,make('label','Направление прогрессии',focus));for(const [key,label] of Object.entries(focusLabels)){const opt=make('option',label,direction);opt.value=key;}button(focus,'Принять предложение',()=>event('exercise-focus',{exercise:exercise.value,focus:direction.value,confirmed:true}));button(focus,'Не сейчас',()=>event('exercise-defer'));}
    else text(focus,'Пока нет необходимости повышать нагрузку.');}
-   const days=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
-   for(const kind of profile.phases.gym?['home','gym']:['home']){text(p,kind==='home'?'Дни домашних занятий':'Дни зала (не более двух)');const selected=new Set(kind==='gym'?(profile.gymDays??[]):(profile.workoutDays??[2,5])),schedule=row(p);
+   const days=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];const scheduleHost=compact?group(p,'compact-workout-schedule','Расписание тренировок'):p;
+   for(const kind of profile.phases.gym?['home','gym']:['home']){text(scheduleHost,kind==='home'?'Дни домашних занятий':'Дни зала (не более двух)');const selected=new Set(kind==='gym'?(profile.gymDays??[]):(profile.workoutDays??[2,5])),schedule=row(scheduleHost);
    for(let i=0;i<7;i++)button(schedule,days[i],()=>{const next=new Set(selected);if(next.has(i))next.delete(i);else if(next.size<2)next.add(i);else throw Error('Выбери не более двух дней');return event('workout-days',{kind,days:[...next]});},selected.has(i));}
    const minutes=field(p,'Фактическое время, мин.','','number'),entries=[];
    for(const [kind,label] of Object.entries(labels)){const g=group(p,'exercise-'+kind,label);const sets=field(g,'Подходы (если выполнялись)','','number'),reps=field(g,'Повторения в подходе (необязательно)','','number');entries.push({kind,sets,reps});}
@@ -116,8 +204,8 @@
    const notes=field(p,'Комментарий (необязательно)');
    const save=kind=>event('workout',{id:crypto.randomUUID(),kind,minutes:Number(minutes.value),notes:notes.value,effort:effort.value||null,exercises:entries.filter(x=>x.sets.value).map(x=>({kind:x.kind,sets:Number(x.sets.value),reps:x.reps.value?Number(x.reps.value):null}))});
    button(p,'Записать домашнюю тренировку',()=>save('home'));if(profile.phases.gym)button(p,'Записать тренировку в зале',()=>save('gym'));
-   title(p,'История тренировок');for(const [d,r] of Object.entries(profile.days).sort(([a],[b])=>b.localeCompare(a)))for(const w of Object.values(r.workouts)){text(p,d+' · '+(w.type==='gym'?'Зал':'Дом')+' · '+w.minutes+' мин.');for(const x of w.exercises||[])text(p,labels[x.kind]+' · '+x.sets+' подходов'+(x.reps?' × '+x.reps:''));}
-  }else if(activeTab==='seals'){title(p,'Печати Пробуждения');if(!Object.keys(profile.seals).length)text(p,'Печати появятся в процессе развития.');for(const [id,[branch,description]] of Object.entries(sealInfo)){const d=profile.seals[id];if(!d&&secretSeals.has(id))continue;const card=group(p,'seal-'+id,(d?'✦ ':'◇ ')+sealNames[id]);text(card,branch+' · '+(d?'Открыто '+d+' · +1 осколок':description));}text(p,'Некоторые печати остаются тайной.');title(p,'Летопись');const moments=make('div',null,p);window.VkachAwakeningMomentsLab?.renderArchive(moments);button(p,'Пересмотреть пролог · Враг в отражении',openPrologue);for(const e of A.chronicle(profile,purchases()))text(p,e.day+' · '+chronicleText(e));}
+   const workoutHistory=compact?group(p,'compact-training-history','История тренировок'):p;if(!compact)title(p,'История тренировок');for(const [d,r] of Object.entries(profile.days).sort(([a],[b])=>b.localeCompare(a)))for(const w of Object.values(r.workouts)){text(workoutHistory,d+' · '+(w.type==='gym'?'Зал':'Дом')+' · '+w.minutes+' мин.');for(const x of w.exercises||[])text(workoutHistory,labels[x.kind]+' · '+x.sets+' подходов'+(x.reps?' × '+x.reps:''));}
+  }else if(activeTab==='seals'){title(p,'Печати Пробуждения');if(!Object.keys(profile.seals).length)text(p,'Печати появятся в процессе развития.');for(const [id,[branch,description]] of Object.entries(sealInfo)){const d=profile.seals[id];if(!d&&secretSeals.has(id))continue;const card=group(p,'seal-'+id,(d?'✦ ':'◇ ')+sealNames[id]);text(card,branch+' · '+(d?'Открыто '+d+' · +1 осколок':description));}if(compact){button(p,'Летопись',()=>tab('chronicle'));return;}text(p,'Некоторые печати остаются тайной.');title(p,'Летопись');const moments=make('div',null,p);window.VkachAwakeningMomentsLab?.renderArchive(moments);button(p,'Пересмотреть пролог · Враг в отражении',openPrologue);for(const e of A.chronicle(profile,purchases()))text(p,e.day+' · '+chronicleText(e));}
  }
  async function timerAction(action){await PlanDB.runTransaction(tx=>{const p=tx.get(PATH);let t=p.timer;if(action==='start'&&(!t||t.state.status==='finished'))t={id:crypto.randomUUID(),state:A.timer(null,'start',Date.now())};else if(t)t={...t,state:A.timer(t.state,action,Date.now())};if(!t)return;if(action==='finish'&&t.state.status==='finished'&&!t.recorded){const sec=A.elapsed(t.state,Date.now());let next=p;if(sec>0)next=A.apply(p,{epoch:p.epoch,day:date(),type:'meditation',id:t.id,seconds:sec});next.timer={...t,recorded:true};tx.set(PATH,next);}else tx.set(PATH,{...p,timer:t});});}
  function weekPanel(p,prof){title(p,'Квесты недели');button(p,'Долгосрочные цели',()=>window.__citadelShell.openSystem('goals','Цели'));const w=prof.weeks[A.week(date())]||{};
@@ -173,21 +261,63 @@
 
  function meter(p,fraction,label){if(fraction==null)return;const m=make('progress',null,p);m.max=1;m.value=fraction;m.setAttribute('aria-label',label);text(p,Math.round(fraction*100)+'%');}
  function goalsPanel(p,prof){title(p,'Долгосрочный путь');
-   const weight=group(p,'goal-weight','Динамика веса'),trend=personalProgress(prof).weight;weightOverview(weight,trend);button(weight,'Открыть учёт тела',()=>window.__citadelShell.openSystem('diet','Динамика тела'));
+   const weight=group(p,'goal-weight','Динамика веса'),trend=personalProgress(prof).weight;if(compact){text(weight,trend.current===null?'Нет замера':kg(trend.current));}else weightOverview(weight,trend);button(weight,'Открыть учёт тела',()=>window.__citadelShell.openSystem('diet','Динамика тела'));
    const capital=group(p,'goal-capital','Накопления'),f=finance();text(capital,'Копилка: '+f.balance.toLocaleString('ru-RU')+' ₽'+(f.goal?' · цель: '+f.goal.toLocaleString('ru-RU')+' ₽':''));meter(capital,f.progress,'Прогресс накоплений');button(capital,'Открыть финансы',()=>window.__citadelShell.openSystem('money','Финансы'));
    const activity=group(p,'goal-activity','Посильная активность');text(activity,'Текущий ориентир: '+prof.stepGoal+' шагов. Дни с отметками активности: '+A.growth(prof,date()).body.days);button(activity,'Хранитель Равновесия',()=>{window.__citadelShell.openSystem('today','Сегодня');tab('balance');});
    const input=field(p,'Название цели'),description=field(p,'Описание цели');button(p,'Добавить цель',()=>event('goal',{id:crypto.randomUUID(),title:input.value,description:description.value}));
    for(const [status,label] of [['active','Текущие'],['done','Завершённые'],['archived','Архив']]){title(p,label);for(const [key,g] of Object.entries(prof.goals).filter(([,g])=>g.status===status)){const card=group(p,'goal-'+key,g.title);const name=field(card,'Название',g.title),desc=field(card,'Описание',g.description);button(card,'Сохранить изменения',()=>event('goal',{id:key,title:name.value,description:desc.value,status}));for(const [next,label] of [['active','Возобновить'],['done','Завершить'],['archived','Архивировать']])if(status!==next)button(card,label,()=>event('goal',{id:key,...g,status:next}));}}
  }
- function render(id,force=false){ensure();const prof=state(),p=host(id);if(!p||!prof)return;let data;if(id==='today'&&activeTab==='today')data=[A.plan(prof,date()),prof.days[date()],prof.mode,prof.stepGoal,prof.phases,prof.reminders,todayFood,personalProgress(prof)];else if(id==='today'&&activeTab==='progress')data=[personalProgress(prof),A.construction(prof,purchases())];else if(id==='week')data=[prof.weeks,prof.weeklyDefs,prof.workoutDays,A.weeklyCount(prof,A.week(date()),'home')];else if(id==='goals')data=[prof.goals,prof.startWeight,prof.targetWeight,weightData(prof),finance(),prof.stepGoal,A.growth(prof,date()).body];else if(id==='shop')data=economy();else data=prof;
+ function render(id,force=false){ensure();const prof=state(),p=host(id);if(!p||!prof)return;let data;if(id==='today'&&activeTab==='today')data=[A.plan(prof,date()),prof.days[date()],prof.mode,prof.stepGoal,prof.phases,prof.reminders,todayFood,...(compact?[]:[personalProgress(prof)])];else if(id==='today'&&['progress','chronicle'].includes(activeTab))data=[personalProgress(prof),A.construction(prof,purchases()),...(activeTab==='chronicle'?[chronicle(),visualLedger(),clothingLedger()]:[])];else if(id==='week')data=[prof.weeks,prof.weeklyDefs,prof.workoutDays,A.weeklyCount(prof,A.week(date()),'home')];else if(id==='goals')data=[prof.goals,prof.startWeight,prof.targetWeight,weightData(prof),finance(),prof.stepGoal,A.growth(prof,date()).body];else if(id==='shop')data=economy();else data=prof;
    const sig=JSON.stringify([id,data,activeTab,editId,search,month,selectedDay,date(),new Date().getHours()]);if(!force&&(p.contains(document.activeElement)&&document.activeElement.matches('input,textarea,select')||renderSignatures.get(id)===sig))return;renderSignatures.set(id,sig);if(id==='today'){renderKey=sig;clearInterval(timerTick);}p.replaceChildren();if(id==='today')todayPanel(p,prof);else if(id==='week')weekPanel(p,prof);else if(id==='goals')goalsPanel(p,prof);else if(id==='shop'){title(p,'Осколки судьбы');const e=economy();text(p,'Доступно: '+e.avail+' · Всего заработано: '+e.earned+' · Потрачено: '+e.spent);text(p,'Расходуются только на игровые улучшения. Отдых и удовольствия не требуют разрешения.');}end(p);
  }
  function updateFood(summary){todayFood={items:summary?.items?.length??0,complete:!!summary?.complete};}
+ function compactBody(node,p,rs,w){
+   node.dataset.bodyPage=bodyView;
+   const go=(view)=>{bodyView=view;weightEdit=null;renderBody(bodyFoodSummary,true);topOfPanel(node);compactTitle(view==='history'?'История веса':view==='settings'?'Настройки веса':'Вес');};
+   if(bodyView!=='main')compactBack(node,()=>go('main'),'Вес');
+   if(bodyView==='main'){
+     const hero=make('section',null,node);hero.className='na-mass-summary';
+     make('span','Последний замер',hero);make('strong',w.current===null?'Нет замера':kg(w.current),hero);if(w.day)make('small',w.day.split('-').reverse().join('.'),hero);
+     if(w.change!==null)make('span','От старта: '+signed(w.change),hero);
+     if(w.target!==null)make('span','Цель: '+kg(w.target),hero);
+     const edit=compactSection(node,weightEdit?'Исправить измерение':'Новый замер');
+     const value=field(edit,'Вес, кг',weightEdit?.kg??'','number');value.step='0.1';value.inputMode='decimal';value.placeholder='кг';
+     const time=make('details',null,edit);time.className='na-nav-more';time.open=!!weightEdit;make('summary',weightEdit?'Дата измерения':'Дата: сегодня',time);
+     const d=field(time,'Дата измерения',weightEdit?.date||date(),'date');d.min=p.startDay;d.max=date();
+     d.onchange=()=>{time.querySelector('summary').textContent='Дата: '+d.value.split('-').reverse().join('.');};
+     button(edit,weightEdit?'Сохранить исправление':'Сохранить измерение',async()=>{if(!value.value)throw Error('Введите вес');await saveWeight(p,d.value,Number(value.value),weightEdit);}).classList.add('na-primary-action');
+     if(weightEdit)button(edit,'Отмена',()=>go('history'));
+     const links=make('div',null,node);links.className='na-compact-links na-body-links';
+     button(links,'История и график',()=>go('history'));button(links,'Настройки',()=>go('settings'));
+   }else if(bodyView==='history'){
+     const summary=make('div',null,node);summary.className='na-weight-detail';weightOverview(summary,w);
+     const ranges=row(node);ranges.classList.add('na-compact-ranges');for(const n of [30,90,0])button(ranges,n?n+' дней':'Всё',()=>{weightRange=n;renderBody(bodyFoodSummary,true);},weightRange===n);
+     drawWeightChart(node,w,weightRange);
+     const history=compactSection(node,'Измерения');
+     if(!rs.length)text(history,'Нет записей.');
+     for(const r of [...rs].reverse().slice(0,weightLimit)){
+       const line=make('div',null,history);line.className='na-weight-row';make('strong',r.date.split('-').reverse().join('.')+' · '+kg(r.kg),line);
+       const actions=row(line);button(actions,'Исправить',()=>{bodyView='main';weightEdit=r;renderBody(bodyFoodSummary,true);compactTitle('Вес');topOfPanel(node);});button(actions,'Удалить',()=>deleteWeight(p,r));
+     }
+     if(rs.length>weightLimit)button(history,'Показать ещё',()=>{weightLimit+=12;renderBody(bodyFoodSummary,true);});
+   }else{
+     const settings=compactSection(node,'Личная цель');const initial=field(settings,'Стартовый вес (необязательно)',p.startWeight,'number'),goal=field(settings,'Личная цель (необязательно)',p.targetWeight,'number');initial.step=goal.step='0.1';
+     button(settings,'Сохранить параметры',async()=>{await event('settings',{startWeight:initial.value?Number(initial.value):null,targetWeight:goal.value?Number(goal.value):null});renderBody(bodyFoodSummary,true);});
+     const food=group(node,'compact-body-food','Диапазоны питания');const low=field(food,'Первая граница',p.calorieBands?.low,'number'),high=field(food,'Вторая граница',p.calorieBands?.high,'number');
+     button(food,'Сохранить диапазоны',async()=>{await event('settings',{calorieBands:low.value&&high.value?{low:Number(low.value),high:Number(high.value)}:null});renderBody(bodyFoodSummary,true);});text(food,'Информационные границы, не награды и не штрафы.');
+   }
+   end(node);
+ }
+ function enterCompactSection(id){
+   if(!compact)return;
+   if(id==='today'){tab('today');}
+   else if(id==='diet'){bodyView='main';weightEdit=null;renderBody(bodyFoodSummary,true);compactTitle('Вес');}
+ }
  function renderBody(foodSummary,force=false){if(foodSummary)bodyFoodSummary=foodSummary;updateFood(bodyFoodSummary);const p=state(),target=document.getElementById('diet');if(!p||!target)return;let node=target.querySelector('.na-body');
    if(!node){const appearance=target.querySelector('#body-goal')?.closest('details');for(const child of [...target.children]){child.classList.add('na-legacy');child.inert=true;}node=make('div',null,target);node.className='na-panel na-body';if(appearance){target.append(appearance);appearance.querySelector('summary').textContent='Внешность героя · отдельно от реального прогресса';}}
    if(!force&&node.contains(document.activeElement)&&document.activeElement.matches('input,textarea,select'))return;
-   const rs=weightRecords(p),w=VkachAwakeningProgress.weights(p,date(),rs),sig=JSON.stringify([rs,w,p.calorieBands,p.startWeight,p.targetWeight,bodyFoodSummary?.kcal,weightRange,weightLimit,weightEdit?.path]);
-   if(!force&&node.dataset.signature===sig)return;node.dataset.signature=sig;node.replaceChildren();title(node,'Динамика тела');weightOverview(node,w);
+   const rs=weightRecords(p),w=VkachAwakeningProgress.weights(p,date(),rs),sig=JSON.stringify([rs,w,p.calorieBands,p.startWeight,p.targetWeight,bodyFoodSummary?.kcal,weightRange,weightLimit,weightEdit?.path,bodyView]);
+   if(!force&&node.dataset.signature===sig)return;node.dataset.signature=sig;node.replaceChildren();if(compact){const appearance=target.querySelector('#body-goal')?.closest('details');if(appearance){appearance.hidden=bodyView!=='settings';if(appearance.hidden)appearance.open=false;}compactBody(node,p,rs,w);return;}title(node,'Динамика тела');weightOverview(node,w);
    const ranges=row(node);for(const n of [30,90,0])button(ranges,n?n+' дней':'Вся история',()=>{weightRange=n;renderBody(bodyFoodSummary,true);},weightRange===n);drawWeightChart(node,w,weightRange);
    const edit=group(node,'weight-edit',weightEdit?'Исправить измерение':'Записать измерение'),d=field(edit,'Дата измерения',weightEdit?.date||date(),'date');d.min=p.startDay;d.max=date();
    const value=field(edit,'Вес, кг',weightEdit?.kg??'','number');value.step='0.1';value.inputMode='decimal';button(edit,weightEdit?'Сохранить исправление':'Сохранить измерение',()=>saveWeight(p,d.value,Number(value.value),weightEdit));if(weightEdit)button(edit,'Отмена',()=>{weightEdit=null;renderBody(bodyFoodSummary,true);});
@@ -306,5 +436,5 @@
    return {p,today,rank:economy().L,world:window.CitadelWorld,buys:purchases(),ward,collection,tree,realm,legends,fate,labels,logs:{food:records('food-meals').filter(x=>!x.deleted).map(x=>x.date),weight:records('weights').map(x=>x.date),finance:records('tx').filter(x=>x.counted===true).map(x=>x.date)}};
  }
  window.VkachAwakeningMomentsLab?.start(momentSnapshot,e=>window.__awakeningMomentSprite?.(e));
- window.VkachAwakeningLab=Object.freeze({openPrologue,ambientState,ambientRoom,ambientResident,ambientRoute,openAmbientRoute,renderAtmosphere,ambientHistoryActivity,visualLedger,visualCosmetics,visualShelter,reconcileCollections,equipVisual,collectionCategory,renderVisualProgress,clothingLedger,clothingStage,clothingItems,clothingOutfit,equipClothing,reconcileClothing,renderClothing,renderClothingGift,rarityName,worldFacts,fateEvidence,openForge,searchRows,PATH,ensure,state,event,render,renderBody,updateFood,economy,tree,renderFinance,chronicle,chronicleText,achievementRows,treeRows,reconcileTree,roomRituals,toggleRoomRitual,roomTasks,roomSavings,roomValue,resetRehearsal});
+ window.VkachAwakeningLab=Object.freeze({enterCompactSection,openPrologue,ambientState,ambientRoom,ambientResident,ambientRoute,openAmbientRoute,renderAtmosphere,ambientHistoryActivity,visualLedger,visualCosmetics,visualShelter,reconcileCollections,equipVisual,collectionCategory,renderVisualProgress,clothingLedger,clothingStage,clothingItems,clothingOutfit,equipClothing,reconcileClothing,renderClothing,renderClothingGift,rarityName,worldFacts,fateEvidence,openForge,searchRows,PATH,ensure,state,event,render,renderBody,updateFood,economy,tree,renderFinance,chronicle,chronicleText,achievementRows,treeRows,reconcileTree,roomRituals,toggleRoomRitual,roomTasks,roomSavings,roomValue,resetRehearsal});
 })();

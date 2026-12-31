@@ -32,7 +32,7 @@ change('localdb.js',"Файл копии подготовлен. Проверь�
 p=out/'new-awakening-lab.js';s=p.read_text();start=s.index("   const reset=group(p,'reset-rehearsal'");end=s.index('   if(window.VkachAwakeningSyncLab)',start) if '   if(window.VkachAwakeningSyncLab)' in s[start:] else -1
 # The source has a fixture-only reset group followed by optional sync; remove only known enclosing block.
 stop=s.index('   if(window.VkachAwakeningSyncLab)',start) if end>=0 else s.index("  }else if(activeTab==='meditation')",start)
-s=s[:start]+"   title(p,'Локальные данные');text(p,'Проверочная сборка. Сохраняй только вымышленные записи. Импорт и облако отключены.');button(p,'Скачать копию',()=>PlanSync.exportBackup());button(p,'Вступительная кат-сцена',()=>openPrologue());\n"+s[stop:]
+s=s[:start]+"   const localData=group(p,'compact-local-data','Локальные данные');text(localData,'Только вымышленные записи. Импорт и облако отключены.');button(localData,'Скачать копию',()=>PlanSync.exportBackup());\n"+s[stop:]
 s=s.replace("epoch:'lab-'+crypto.randomUUID(),startDay:d,gymEarliest:A.localDay(next),stepGoal:1000,stepCeiling:7000","epoch:'offline-preview-'+crypto.randomUUID(),startDay:d,gymEarliest:'2027-02-01'<d?d:'2027-02-01',stepGoal:6000,stepCeiling:12000")
 # Preview can be rehearsed before Jan 2; the actual start remains separately gated.
 s=s.replace("Тестовый профиль ещё не готов","Локальный профиль ещё не готов")
@@ -57,7 +57,10 @@ change('index.html',"}else if(id==='destiny')destinyScene?.open(dockMenu);","}el
 change('index.html','<script src="awakening.js"></script>','<script>if(!localStorage.getItem("plan.awakening-offline-preview.awakening.v1"))localStorage.setItem("plan.awakening-offline-preview.awakening.v1",JSON.stringify({version:1,step:0,status:"skipped"}));</script><script src="awakening.js"></script>')
 # Keep Today simple: current plan + progress button; secondary tools behind a disclosure.
 change('new-awakening-lab.js',"function tab(t){activeTab=t;","function tab(t){if(t==='journal'){window.VkachOfflineJournal.open();return;}activeTab=t;")
-change('new-awakening-lab.js',"const nav=row(p);for(const [id,label] of [['today','Сегодня'],['progress','Мой прогресс'],['meditation','Тишина'],['journal','Дневник'],['balance','Равновесие'],['books','Книги'],['workouts','Тренировки'],['seals','Печати']])button(nav,label,()=>tab(id),activeTab===id);","const nav=row(p);for(const [id,label] of [['today','Сегодня'],['progress','Прогресс'],['journal','Дневник']])button(nav,label,()=>tab(id),activeTab===id);const more=make('details',null,p);more.className='na-nav-more';make('summary','Другие разделы',more);const sub=row(more);for(const [id,label] of [['meditation','Тишина'],['balance','Равновесие'],['books','Книги'],['workouts','Тренировки'],['seals','Печати']])button(sub,label,()=>tab(id),activeTab===id);")
+# A fresh entry to Tasks or Weight always starts at its compact primary view.
+change('index.html',"dialog.querySelector('#citadel-system-title').textContent=label;","dialog.querySelector('#citadel-system-title').textContent=label;window.VkachAwakeningLab?.enterCompactSection(id);")
+
+change('index.html',"week:'Хроника'","week:'Задания недели'")
 # Journal routes from rooms/NPCs go straight to the separate notebook rather than opening Today underneath.
 change('new-awakening-lab.js',"function openAmbientRoute(key){const route=ambientRoute(key);if(route.tab==='food')","function openAmbientRoute(key){const route=ambientRoute(key);if(route.section==='journal'){window.VkachOfflineJournal.open();return;}if(route.tab==='food')")
 change('new-awakening-moments-lab.js',"document.hidden||root.VkachAwakeningPrologue?.isOpen()||","document.hidden||root.VkachOfflineJournal?.isOpen()||root.VkachAwakeningPrologue?.isOpen()||")
