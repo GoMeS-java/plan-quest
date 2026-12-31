@@ -1,7 +1,7 @@
 // Exercise the exact packaged web assets at the native app's virtual HTTPS origin.
 // This mocks only the native file chooser; actual physical Android is a separate gate.
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFile,mkdir} from 'node:fs/promises';
 import {resolve,sep,extname} from 'node:path';
 import {chromium} from 'playwright';
 const dir=resolve('awakening-offline-preview'),origin='https://vkach-awakening.local.invalid';
@@ -15,6 +15,8 @@ try{
  assert.equal(await p.evaluate(()=>VkachAwakeningLab.state().stepGoal),6000);
  const scene=p.locator('#awakening-prologue');await scene.waitFor({state:'visible'});
  assert.equal(await scene.locator('video').count(),0);
+ // Opening cinematic uses the current hero and an exact pixel-identical double.
+ assert(await p.evaluate(()=>{const a=document.querySelector('.ap-hero .ap-sprite'),b=document.querySelector('.ap-double .ap-sprite'),live=document.querySelector('#citadel-avatar-canvas');return a.toDataURL()===b.toDataURL()&&a.toDataURL()===live.toDataURL();}));
  await scene.locator('.ap-stage[data-scene="mirror"]').waitFor();assert.equal(await scene.locator('canvas.ap-sprite').count(),2);
  await scene.getByRole('button',{name:'Далее',exact:true}).click();await scene.locator('.ap-stage[data-scene="challenge"]').waitFor();
  await scene.getByRole('button',{name:'Пропустить',exact:true}).click();
@@ -25,6 +27,28 @@ try{
  // A room-upgrade scene still uses the original room-specific engine.
  await p.evaluate(()=>VkachAwakeningPrologue.open(__awakeningPrologueSprite(),{...{title:'Проверка комнаты',scenes:VkachAwakeningMoments.scenes({kind:'upgrade',room:'rest',level:2,title:'Проверка комнаты'})}}));
  await scene.locator('.ap-stage[data-room="rest"]').waitFor();assert.equal(await scene.locator('video').count(),0);
+ const backdrop=()=>scene.locator('.ap-room-art').evaluate(n=>getComputedStyle(n).backgroundImage);
+ assert.match(await backdrop(),/rest-interior-1\.svg/);assert.doesNotMatch(await backdrop(),/webp|scene0|abandoned/);
+ await scene.getByRole('button',{name:'Далее',exact:true}).click();
+ assert.match(await backdrop(),/rest-interior-2\.svg/);
+ await scene.getByRole('button',{name:'Пропустить',exact:true}).click();
+
+ // A clock draw must use the shared shelter renderer, never a placeholder chest or gem.
+ await p.evaluate(()=>VkachAwakeningPrologue.open(__awakeningPrologueSprite(),{title:'Настенные часы',scenes:VkachAwakeningMoments.scenes({id:'decor:clock',kind:'collection',room:'rest',item:'clock',collectionKind:'decor',title:'Настенные часы'})}));
+ const item=scene.locator('.ap-moment-prop[data-item="clock"] .rmi i').first();
+ await item.waitFor({state:'visible'});
+ const actual=await item.evaluate(n=>n.style.backgroundImage);
+ assert.match(actual,/data:image\/svg\+xml/);
+ assert.equal(actual,await p.evaluate(()=>__awakeningMomentItem({item:'clock',collectionKind:'decor'}).querySelector('i').style.backgroundImage));
+ assert.match(await backdrop(),/rest-interior-1\.svg/);
+ await mkdir('test-results',{recursive:true});await p.screenshot({path:'test-results/offline-canonical-clock.png'});
+ await scene.getByRole('button',{name:'Далее',exact:true}).click();
+ assert.equal(await item.evaluate(n=>n.style.backgroundImage),actual);
+ await scene.getByRole('button',{name:'Пропустить',exact:true}).click();
+ // The tree is the live game SVG, not an obsolete exported image.
+ await p.evaluate(()=>VkachAwakeningPrologue.open(__awakeningPrologueSprite(),{title:'Древо',scenes:VkachAwakeningMoments.scenes({kind:'tree',room:'throne',branch:'body',title:'Древо'})}));
+ await scene.locator('.ap-room-art .destiny-heart-tree').waitFor({state:'attached'});
+ assert.equal(await scene.locator('.ap-room-art .destiny-heart-tree').getAttribute('data-stage'),await p.locator('#destiny-world .destiny-heart-tree').getAttribute('data-stage'));
  await scene.getByRole('button',{name:'Пропустить',exact:true}).click();
  await p.locator('.citadel-shell-dock [data-section="journal"]').click();
  const journal=p.locator('.offline-journal');await journal.getByText('День 1',{exact:true}).waitFor();await journal.getByLabel('Запись',{exact:true}).fill('Только вымышленная запись');await journal.getByRole('button',{name:'Сохранить запись',exact:true}).click();

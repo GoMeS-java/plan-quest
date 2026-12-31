@@ -104,10 +104,36 @@ g=g.replace('ТЕСТОВАЯ ВЕРСИЯ · Отдельные сохране�
 # immediately. The local adapter and database also check configuration/origin.
 patch('<script src="config.js"></script>', '<script>if(!["localhost","127.0.0.1"].includes(location.hostname)){document.open();document.write("<!doctype html><title>Local test only</title><p>Local test only</p>");document.close();throw Error("Local test only");}</script><script src="config.js"></script>')
 # One shared sprite, wardrobe and portrait pipeline; only the lab changes.
-patch('  function paintSprite(canvas, arr) {', """  window.__awakeningPrologueSprite=function(){
-    var prior=bodyShapeNow,priorGrid=g;
-    try{bodyShapeNow=1;return {width:W,height:H,pixels:buildSprite(outfitFrom(allItems(),VkachAwakeningWardrobe.DEFAULT))};}
-    finally{bodyShapeNow=prior;g=priorGrid;}
+patch('  function paintSprite(canvas, arr) {', """  window.__awakeningPrologueSprite=function(){return window.__awakeningMomentSprite();};
+  window.__awakeningMomentRoomLevel=function(room){return citadelRoomLevel(room);};
+  window.__awakeningMomentItem=function(scene){
+    var key=scene.item;
+    if(scene.collectionKind==='decor'&&Object.hasOwn(ROOM_ITEMS,key)){
+      var prop=shelterArt(key),it=ROOM_ITEMS[key];
+      var visual=document.createElement('span');visual.className='ap-item-art shelter-icon';
+      visual.style.aspectRatio=(it.w||24)+' / '+(it.h||24);
+      visual.appendChild(prop);return visual;
+    }
+    if(scene.collectionKind==='cosmetics'&&Object.hasOwn(COS,key)){
+      var it=COS[key],cat=it.cat;
+      if(cat==='aura')return auraPreview(it);
+      if(cat==='frame')return framePreview(it);
+      if(interfaceCategory(cat))return interfacePreview(cat,it);
+      if(cat==='bg'){var url=lookLandscape(it.key);if(url){var img=document.createElement('img');img.className='ap-item-landscape';img.src=url;return img;}}
+    }
+    return null;
+  };
+  window.__awakeningMomentTree=function(){
+    var source=document.querySelector('#destiny-world .destiny-world-art');
+    if(!source?.querySelector('.destiny-heart-tree'))return null;
+    var copy=source.cloneNode(true),ids=new Map();
+    copy.setAttribute('viewBox','0 0 800 900');copy.setAttribute('aria-hidden','true');copy.removeAttribute('role');copy.removeAttribute('aria-label');
+    copy.querySelectorAll('[id]').forEach(function(n){ids.set(n.id,'ap-'+n.id);n.id='ap-'+n.id;});
+    copy.querySelectorAll('*').forEach(function(n){
+      Array.from(n.attributes).forEach(function(a){var value=a.value.replace(/url\\(#([^)]*)\\)/g,function(m,id){return ids.has(id)?'url(#'+ids.get(id)+')':m;});if(value!==a.value)n.setAttribute(a.name,value);});
+      n.removeAttribute('tabindex');n.removeAttribute('role');n.removeAttribute('aria-label');
+    });
+    return copy;
   };
   window.__awakeningMomentLabel=function(id){return VkachAwakeningWardrobe.byId(id)?.name||COS[id]?.n||ROOM_ITEMS[id]?.n||'';};
   window.__awakeningMomentSprite=function(event){

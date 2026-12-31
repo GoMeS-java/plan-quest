@@ -43,7 +43,7 @@
    for(const [level,d] of Object.entries(ward.stages||{}))if(/^[2-5]$/.test(level))add('wardrobe:'+level,'wardrobe',d,'Ступень гардероба '+level,'rest',{level:Number(level)});
    for(const [key,d] of Object.entries(ward.items||{}))if(validKey(key))add('garment:'+key,'garment',d,labels[key]?'Дар · '+labels[key]:'Дар Заклятия','rest',{item:key});
   }
-  if(collection.epoch===p.epoch)for(const kind of ['cosmetics','decor'])for(const [key,d] of Object.entries(collection[kind]||{}))if(validKey(key))add(kind+':'+key,'collection',d,labels[key]||(kind==='decor'?'Дар Убежища':'Новое оформление'),'rest',{item:key});
+  if(collection.epoch===p.epoch)for(const kind of ['cosmetics','decor'])for(const [key,d] of Object.entries(collection[kind]||{}))if(validKey(key))add(kind+':'+key,'collection',d,labels[key]||(kind==='decor'?'Дар Убежища':'Новое оформление'),'rest',{item:key,collectionKind:kind});
   for(const [key,d] of Object.entries(tree||{})){const branch=key.split('-')[0];if(own(branches,branch)&&/^(body|will|mind|path|citadel|capital)(-hidden)?-[1-3]$/.test(key)&&within(d))add('tree:'+key,'tree',d,'Древо Судьбы · '+branches[branch],'throne',{branch});}
   for(const [kind,rows] of [['realm',realm],['legend',legends],['fate',fate]])for(const e of rows)if(validKey(e.id))add(kind+':'+e.id,kind,e.day,typeof e.title==='string'?e.title.slice(0,100):'Открытие Заклятия',own(roomNames,e.room)?e.room:'throne');
   return [...new Map(out.map(e=>[e.id,e])).values()].sort((a,b)=>a.day.localeCompare(b.day)||a.id.localeCompare(b.id));
@@ -65,7 +65,12 @@
    const release=e.level===20;
    return [make('mirror',4500,'Отражение вновь появляется. Ты узнаёшь его.',null,{rank:e.level}),make(release?'moment-reconcile':'moment-rank',release?10000:5500,release?'Мечи опущены. Путь больше не требует войны с собой.':'Ты стал опытнее. Не каждый шаг требует битвы.',null,{rank:e.level})];
   }
-  if(e.kind==='wardrobe'||e.kind==='garment')return [make('moment-gift',4500,'На кровати лежит новый дар.'),make('moment-outfit',5500,'Заклятие сохранило новый облик. Он останется с тобой.')];
+  if(e.kind==='wardrobe'||e.kind==='garment')return [make('moment-gift',4500,'Открылся новый дар гардероба.'),make('moment-outfit',5500,'Заклятие сохранило новый облик. Он останется с тобой.')];
+  if(e.kind==='collection'){
+   const decor=e.collectionKind==='decor'||e.id?.startsWith('decor:');
+   const reward={item:e.item,collectionKind:decor?'decor':'cosmetics'};
+   return [make('moment-gift',4500,decor?'В коллекции Убежища появился новый предмет.':'Открыто новое оформление.',e.room,reward),make('moment-seal',5500,decor?'Теперь этот предмет можно разместить в комнате.':'Оформление доступно в коллекции.',e.room,reward)];
+  }
   if(e.kind==='tree')return [make('moment-tree',5000,'По корням проходит тихая волна.',e.room,{branch:e.branch}),make('moment-tree-lit',5000,'На Древе Судьбы пробудилась ветвь.',e.room,{branch:e.branch})];
   if(e.kind==='phase')return [make('moment-door',8000,'Спящий замечает новый путь.'),make('moment-restored',12000,'Ты можешь идти в своём ритме. Новая глава открыта.')];
   return [make('moment-gift',4500,'В тишине проступает знак.'),make('moment-seal',5500,'Эта веха останется в твоей истории.')];
