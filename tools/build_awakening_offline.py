@@ -41,10 +41,10 @@ s=s[:a]+"button(p,'Экспорт записей',()=>{if(!window.AwakeningFiles
 p.write_text(s)
 manifest=json.loads((out/'manifest.json').read_text());manifest.update(name='Вкач · Проверка',short_name='Вкач Проверка',id='./offline-preview');(out/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False))
 
-# Second preview: independent full-screen notebook and native-compatible MP4 playback.
-for file in ['journal.js','video.js','compact.css']:
+# Independent full-screen notebook; keep the original directed in-engine scenes.
+for file in ['journal.js','intro.js','compact.css']:
  shutil.copy(root/'android-offline/web'/file,out/file)
-change('index.html','<script src="new-awakening-prologue.js"></script>','<script src="new-awakening-prologue.js"></script><script src="video.js"></script><script src="journal.js"></script>')
+change('index.html','<script src="new-awakening-prologue.js"></script>','<script src="new-awakening-prologue.js"></script><script src="intro.js"></script><script src="journal.js"></script>')
 change('index.html','</head>','<link rel="stylesheet" href="compact.css"></head>')
 # Retain the hourglass DOM for legacy layout calculations but make it invisible/inert.
 change('index.html','id="fate-hourglass" type="button"','id="fate-hourglass" type="button" tabindex="-1" inert aria-hidden="true"')
@@ -53,18 +53,18 @@ change('index.html',"window.PLAN_CONFIG?.testMode?'ТЕСТ '+window.APP_VERSION
 # Keep the separate notebook one tap away; the treasury remains in the full menu.
 change('index.html',"['wardrobe','Профиль'],['shop','Казна']].forEach","['wardrobe','Профиль'],['journal','Дневник']].forEach")
 change('index.html',"}else if(id==='destiny')destinyScene?.open(dockMenu);","}else if(id==='journal')VkachOfflineJournal.open();\n      else if(id==='destiny')destinyScene?.open(dockMenu);")
-# The original multi-step tutorial is optional via Settings and must not cover the film.
+# The original multi-step tutorial is optional via Settings and must not cover the prologue.
 change('index.html','<script src="awakening.js"></script>','<script>if(!localStorage.getItem("plan.awakening-offline-preview.awakening.v1"))localStorage.setItem("plan.awakening-offline-preview.awakening.v1",JSON.stringify({version:1,step:0,status:"skipped"}));</script><script src="awakening.js"></script>')
 # Keep Today simple: current plan + progress button; secondary tools behind a disclosure.
 change('new-awakening-lab.js',"function tab(t){activeTab=t;","function tab(t){if(t==='journal'){window.VkachOfflineJournal.open();return;}activeTab=t;")
 change('new-awakening-lab.js',"const nav=row(p);for(const [id,label] of [['today','Сегодня'],['progress','Мой прогресс'],['meditation','Тишина'],['journal','Дневник'],['balance','Равновесие'],['books','Книги'],['workouts','Тренировки'],['seals','Печати']])button(nav,label,()=>tab(id),activeTab===id);","const nav=row(p);for(const [id,label] of [['today','Сегодня'],['progress','Прогресс'],['journal','Дневник']])button(nav,label,()=>tab(id),activeTab===id);const more=make('details',null,p);more.className='na-nav-more';make('summary','Другие разделы',more);const sub=row(more);for(const [id,label] of [['meditation','Тишина'],['balance','Равновесие'],['books','Книги'],['workouts','Тренировки'],['seals','Печати']])button(sub,label,()=>tab(id),activeTab===id);")
 # Journal routes from rooms/NPCs go straight to the separate notebook rather than opening Today underneath.
 change('new-awakening-lab.js',"function openAmbientRoute(key){const route=ambientRoute(key);if(route.tab==='food')","function openAmbientRoute(key){const route=ambientRoute(key);if(route.section==='journal'){window.VkachOfflineJournal.open();return;}if(route.tab==='food')")
-change('new-awakening-lab.js',"function openPrologue(fromStart=false){return window.VkachAwakeningPrologue?.open(window.__awakeningPrologueSprite?.(),","function openPrologue(fromStart=false){return window.VkachAwakeningPrologue?.open(null,")
-change('new-awakening-moments-lab.js',"title:e.title,scenes:M.scenes(e),","title:e.title,event:e,scenes:M.scenes(e),")
-change('new-awakening-moments-lab.js',"e.kind==='micro'?showMicro(e):playback(e,true)","playback(e,true)")
 change('new-awakening-moments-lab.js',"document.hidden||root.VkachAwakeningPrologue?.isOpen()||","document.hidden||root.VkachOfflineJournal?.isOpen()||root.VkachAwakeningPrologue?.isOpen()||")
-# All preview clips are bundled at build time, not downloaded or generated on the phone.
-subprocess.run([sys.executable,str(root/'android-offline/render_videos.py'),str(out)],cwd=root,check=True)
-
+# Remove the identical decorative sconces from all ten castle rooms.
+# Keep the ambient illumination layer and room-specific painted scenery.
+p=out/'index.html';s=p.read_text()
+sconce='<span class="citadel-sconce" aria-hidden="true"></span>'
+assert s.count(sconce)==10,s.count(sconce)
+p.write_text(s.replace(sconce,''))
 print('Built offline Android preview assets; no real profile, no cloud, no deployment.')

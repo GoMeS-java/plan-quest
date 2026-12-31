@@ -7,14 +7,16 @@ assert(html.includes('https://vkach-awakening.local.invalid')&&html.includes('wi
 assert(config.includes('cloudEnabled:false')&&config.includes("clientId:''"));assert(db.includes("var PREFIX = 'plan.awakening-offline-preview.'"));assert(db.includes('function registerSW() { return;'));assert(db.includes('window.AwakeningFiles.save'));
 assert(lab.includes('stepGoal:6000,stepCeiling:12000'));assert(!lab.includes('const reset=group')&&!lab.includes('Начать новую тестовую историю'));
 assert(read('journal.js').includes('journal-awakening-'));assert(db.includes('импорт в активный профиль отключён'));
-const manifest=readFileSync('android-offline/app/src/main/AndroidManifest.xml','utf8');assert(manifest.includes('ru.gomes.vkach.awakening.preview2')&&!manifest.includes('<uses-permission')&&manifest.includes('android:allowBackup="false"'));
+const manifest=readFileSync('android-offline/app/src/main/AndroidManifest.xml','utf8');assert(manifest.includes('ru.gomes.vkach.awakening.preview3')&&!manifest.includes('<uses-permission')&&manifest.includes('android:allowBackup="false"'));
 const java=readFileSync('android-offline/app/src/main/java/ru/gomes/vkach/awakening/preview/MainActivity.java','utf8');assert(java.includes('setAllowFileAccess(false)')&&java.includes('setAllowContentAccess(false)')&&java.includes('connect-src \'none\'')&&java.includes('ACTION_CREATE_DOCUMENT'));
 console.log('PASS offline preview: separate package/namespace, native export, no network permission, no sync/reset fixtures, no service-worker updates');
 
-const video=read('video.js'),journal=read('journal.js');
-assert(video.includes('video.src=')&&!video.includes("button('Далее'")&&video.includes('prologue-video.v2'));
+const intro=read('intro.js'),journal=read('journal.js'),prologue=read('new-awakening-prologue.js');
+assert(intro.includes('prologue-scenes.v3')&&prologue.includes("button('Далее'")&&prologue.includes("button('Пропустить'"));
 assert(journal.includes('all.findIndex')&&journal.includes("journal-draft")&&journal.includes("journal-restore"));
 assert(html.includes('id="fate-hourglass" type="button" tabindex="-1" inert aria-hidden="true"'));
 assert(html.includes("['journal','Дневник']")&&html.includes('todayPanel.open=false'));
-for(const f of ['prologue','open-throne','repair-rest-2','repair-rest-3','action-write','rank','tree','wardrobe','seal'])assert(existsSync(dir+'assets/awakening-video/'+f+'.mp4'));
-assert(java.includes('"video/mp4"'));
+assert(!existsSync(dir+'video.js')&&!existsSync(dir+'assets/awakening-video'));
+assert(!html.includes('<span class="citadel-sconce" aria-hidden="true"></span>'));
+assert(read('compact.css').includes('#citadel-home .citadel-sconce,#citadel-home .citadel-light-source{display:none!important}'));
+console.log('PASS restored engine scenes and no duplicate room sconces or MP4');

@@ -38,7 +38,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: bash android-offline/build-preview.sh
       - run: node tests/awakening-offline-preview.mjs
       - run: npm ci

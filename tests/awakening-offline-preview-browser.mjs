@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {resolve,sep,extname} from 'node:path';
 import {chromium} from 'playwright';
 const dir=resolve('awakening-offline-preview'),origin='https://vkach-awakening.local.invalid';
-const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp','.mp3':'audio/mpeg','.mp4':'video/mp4'};
+const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp','.mp3':'audio/mpeg'};
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
 try{
  const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block',timezoneId:'Europe/Moscow'});
@@ -13,12 +13,19 @@ try{
  await ctx.addInitScript(()=>{window.qaFiles=[];window.AwakeningFiles={save:(name,content)=>{qaFiles.push({name,content});return true;}};localStorage.setItem('plan.awakening-offline-preview.awakening.v1',JSON.stringify({version:1,step:0,status:'skipped'}));localStorage.setItem('plan.awakening-offline-preview.moments-mode.v1','off');if(!localStorage.getItem('qa-init')){localStorage.setItem('plan.store.v1','unrelated-original');localStorage.setItem('vkach.personal.store.v1','unrelated-personal');localStorage.setItem('qa-init','1');}});
  const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(String(e)));await p.goto(origin+'/');await p.waitForFunction(()=>window.VkachAwakeningLab?.state()&&window.__citadelShell);assert(!await p.evaluate(()=>Boolean(window.VkachAwakeningSyncLab||window.VkachAwakeningStartLab)));
  assert.equal(await p.evaluate(()=>VkachAwakeningLab.state().stepGoal),6000);
- const film=p.locator('#awakening-prologue');await film.waitFor({state:'visible'});assert.equal(await film.locator('video').count(),1);await film.locator('video').evaluate(v=>{v.muted=true;return v.play();});
- await p.waitForFunction(()=>document.querySelector('#awakening-prologue video')?.currentTime>0.15);
- assert.equal(await film.getByRole('button',{name:'Далее',exact:true}).count(),0);
- await film.getByRole('button',{name:'Пропустить',exact:true}).click();
- await p.waitForFunction(()=>localStorage.getItem('plan.awakening-offline-preview.prologue-video.v2')==='seen');
+ const scene=p.locator('#awakening-prologue');await scene.waitFor({state:'visible'});
+ assert.equal(await scene.locator('video').count(),0);
+ await scene.locator('.ap-stage[data-scene="mirror"]').waitFor();assert.equal(await scene.locator('canvas.ap-sprite').count(),2);
+ await scene.getByRole('button',{name:'Далее',exact:true}).click();await scene.locator('.ap-stage[data-scene="challenge"]').waitFor();
+ await scene.getByRole('button',{name:'Пропустить',exact:true}).click();
+ await p.waitForFunction(()=>localStorage.getItem('plan.awakening-offline-preview.prologue-scenes.v3')==='seen');
  assert.equal(await p.locator('#fate-hourglass').isVisible(),false);
+ assert.equal(await p.locator('#citadel-home .citadel-sconce').count(),0);
+ assert.equal(await p.locator('#citadel-home .citadel-light-source:visible').count(),0);
+ // A room-upgrade scene still uses the original room-specific engine.
+ await p.evaluate(()=>VkachAwakeningPrologue.open(__awakeningPrologueSprite(),{...{title:'Проверка комнаты',scenes:VkachAwakeningMoments.scenes({kind:'upgrade',room:'rest',level:2,title:'Проверка комнаты'})}}));
+ await scene.locator('.ap-stage[data-room="rest"]').waitFor();assert.equal(await scene.locator('video').count(),0);
+ await scene.getByRole('button',{name:'Пропустить',exact:true}).click();
  await p.locator('.citadel-shell-dock [data-section="journal"]').click();
  const journal=p.locator('.offline-journal');await journal.getByText('День 1',{exact:true}).waitFor();await journal.getByLabel('Запись',{exact:true}).fill('Только вымышленная запись');await journal.getByRole('button',{name:'Сохранить запись',exact:true}).click();
  await p.waitForFunction(()=>Object.keys(VkachAwakeningLab.state().journal).length===1);
@@ -29,7 +36,7 @@ try{
  await journal.getByRole('button',{name:'Закрыть дневник'}).click();
  await p.evaluate(()=>window.__citadelShell.openSystem('today','Сегодня'));
  const panel=p.locator('#today .na-panel');await panel.getByText('Другие разделы').click();await panel.getByRole('button',{name:'Равновесие',exact:true}).click();await panel.getByRole('button',{name:'Скачать копию'}).click();await p.waitForFunction(()=>qaFiles.length===2);assert(await p.evaluate(async()=>{const v=JSON.parse(qaFiles[1].content);const docs=await PlanSync.validateBackup(v,true);return Object.keys(docs['cfg/new-awakening-lab'].d.journal).length===2;}));
- await p.reload();await p.waitForFunction(()=>window.VkachAwakeningLab?.state());assert.equal(await p.evaluate(()=>Object.keys(VkachAwakeningLab.state().journal).length),2);
+ await p.reload();await p.waitForFunction(()=>window.VkachAwakeningLab?.state());assert.equal(await p.locator('#awakening-prologue').count(),0);assert.equal(await p.evaluate(()=>Object.keys(VkachAwakeningLab.state().journal).length),2);
  assert.equal(await p.evaluate(()=>localStorage.getItem('plan.store.v1')),'unrelated-original');assert.equal(await p.evaluate(()=>localStorage.getItem('vkach.personal.store.v1')),'unrelated-personal');assert.deepEqual(outside,[]);assert.deepEqual(errors,[]);
  console.log('PASS offline Android bundled web runtime: private local storage, actual journal and full backup, reload, no external traffic or synthetic reset/sync');
 }finally{await browser.close();}

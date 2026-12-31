@@ -30,8 +30,6 @@
 .oj-extra{margin:10px 0;color:#cbbcd4}.oj-extra summary{padding:9px 0;cursor:pointer}.oj-extra input,.oj-extra select{margin:4px 0}
 .oj-save{display:block;width:100%;background:#47344e!important;border-color:#9c7d9e!important;color:#fff4db!important;font-weight:600!important}.oj-subtle{margin-top:12px;background:none!important}
 .oj-list h3{font:17px Georgia;color:#d9bd98;margin:14px 0 7px}.oj-entry{display:grid;gap:5px;text-align:left;width:100%;margin:5px 0}.oj-entry span{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.4;color:#cbbcd2}.oj-entry strong{color:#e5cfad}.oj-empty{color:#b4a5be}
-#awakening-prologue .video-wrap{display:flex;flex-direction:column;justify-content:center;min-height:100%;max-width:880px;margin:auto;padding:16px;gap:12px;box-sizing:border-box}
-#awakening-prologue video{display:block;width:100%;aspect-ratio:16/9;background:#08070c;border:1px solid #443850;border-radius:4px}
-#awakening-prologue .video-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-#awakening-prologue .video-actions button{min-height:44px;font:14px system-ui;padding:8px 13px}
-#awakening-prologue .video-caption{min-height:48px;color:#dbcbe4;font:16px Georgia;line-height:1.5;text-align:center}
+
+/* No duplicated free-standing flames; background art and ambient light remain. */
+#citadel-home .citadel-sconce,#citadel-home .citadel-light-source{display:none!important}
