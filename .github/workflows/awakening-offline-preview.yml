@@ -35,10 +35,11 @@ jobs:
         run: |
           test -f "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/platforms/android-35/android.jar"
           test -x "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools/35.0.0/aapt2"
-      - run: bash android-offline/build-preview.sh
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: bash android-offline/build-preview.sh
       - run: node tests/awakening-offline-preview.mjs
       - run: npm ci
       - run: npx playwright install --with-deps chromium

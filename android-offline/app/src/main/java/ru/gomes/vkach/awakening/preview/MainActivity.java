@@ -24,12 +24,13 @@ public final class MainActivity extends Activity {
         Uri u=request.getUrl(); if(!local(u)||!"GET".equals(request.getMethod()))return error(403,"Forbidden");
         String p=u.getPath(); if(p==null||p.equals("/"))p="/index.html";
         if(!p.matches("/[a-zA-Z0-9_./-]+")||p.contains("..")||p.contains("//"))return error(403,"Forbidden");
-        String mime=p.endsWith(".html")?"text/html":p.endsWith(".js")||p.endsWith(".mjs")?"text/javascript":p.endsWith(".css")?"text/css":p.endsWith(".json")?"application/json":p.endsWith(".png")?"image/png":p.endsWith(".svg")?"image/svg+xml":p.endsWith(".webp")?"image/webp":p.endsWith(".mp3")?"audio/mpeg":"application/octet-stream";
+        String mime=p.endsWith(".html")?"text/html":p.endsWith(".js")||p.endsWith(".mjs")?"text/javascript":p.endsWith(".css")?"text/css":p.endsWith(".json")?"application/json":p.endsWith(".png")?"image/png":p.endsWith(".svg")?"image/svg+xml":p.endsWith(".webp")?"image/webp":p.endsWith(".mp3")?"audio/mpeg":p.endsWith(".mp4")?"video/mp4":"application/octet-stream";
         try {
             Map<String,String> headers=new HashMap<>();headers.put("Cache-Control","no-store");headers.put("X-Content-Type-Options","nosniff");headers.put("Content-Security-Policy","default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'");
             // Android media requests may include byte ranges; serve real range responses for MP3.
-            String range=request.getRequestHeaders().get("Range");
-            if(range!=null&&mime.equals("audio/mpeg")){
+            String range=null;for(Map.Entry<String,String> header:request.getRequestHeaders().entrySet())if("Range".equalsIgnoreCase(header.getKey()))range=header.getValue();
+            if(mime.equals("audio/mpeg")||mime.equals("video/mp4"))headers.put("Accept-Ranges","bytes");
+            if(range!=null&&(mime.equals("audio/mpeg")||mime.equals("video/mp4"))){
                 byte[] data;try(InputStream in=getAssets().open("game"+p)){data=readSmall(in);}
                 if(!range.matches("bytes=[0-9]+-[0-9]*"))return error(416,"Range Not Satisfiable");
                 String[] parts=range.substring(6).split("-",-1);int start=Integer.parseInt(parts[0]),end=parts[1].isEmpty()?data.length-1:Math.min(data.length-1,Integer.parseInt(parts[1]));
@@ -41,7 +42,7 @@ public final class MainActivity extends Activity {
     private static byte[] readSmall(InputStream in)throws IOException { ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1){if(out.size()+n>MAX)throw new IOException("size");out.write(b,0,n);}return out.toByteArray(); }
     @Override public void onCreate(Bundle state){super.onCreate(state);getWindow().setStatusBarColor(Color.rgb(23,18,31));getWindow().setNavigationBarColor(Color.rgb(23,18,31));
         web=new WebView(this);web.setBackgroundColor(Color.rgb(23,18,31));WebView.setWebContentsDebuggingEnabled(false);
-        WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSupportMultipleWindows(false);s.setMediaPlaybackRequiresUserGesture(true);
+        WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSupportMultipleWindows(false);s.setMediaPlaybackRequiresUserGesture(false);
         web.setWebViewClient(new WebViewClient(){@Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){return asset(r);}@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return !local(r.getUrl());}});
         if(android.os.Build.VERSION.SDK_INT>=24)ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient(){@Override public WebResourceResponse shouldInterceptRequest(WebResourceRequest r){return error(403,"Forbidden");}});
         web.addJavascriptInterface(new Files(),"AwakeningFiles");

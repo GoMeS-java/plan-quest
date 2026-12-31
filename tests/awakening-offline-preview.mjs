@@ -6,7 +6,15 @@ for(const f of ['cloud-sync.js','cloud-firebase.js','new-awakening-sync-lab.mjs'
 assert(html.includes('https://vkach-awakening.local.invalid')&&html.includes('window.AwakeningFiles'));assert(!html.includes('fonts.googleapis.com'));
 assert(config.includes('cloudEnabled:false')&&config.includes("clientId:''"));assert(db.includes("var PREFIX = 'plan.awakening-offline-preview.'"));assert(db.includes('function registerSW() { return;'));assert(db.includes('window.AwakeningFiles.save'));
 assert(lab.includes('stepGoal:6000,stepCeiling:12000'));assert(!lab.includes('const reset=group')&&!lab.includes('Начать новую тестовую историю'));
-assert(lab.includes('journal-awakening-'));assert(db.includes('импорт в активный профиль отключён'));
-const manifest=readFileSync('android-offline/app/src/main/AndroidManifest.xml','utf8');assert(manifest.includes('ru.gomes.vkach.awakening.preview')&&!manifest.includes('<uses-permission')&&manifest.includes('android:allowBackup="false"'));
+assert(read('journal.js').includes('journal-awakening-'));assert(db.includes('импорт в активный профиль отключён'));
+const manifest=readFileSync('android-offline/app/src/main/AndroidManifest.xml','utf8');assert(manifest.includes('ru.gomes.vkach.awakening.preview2')&&!manifest.includes('<uses-permission')&&manifest.includes('android:allowBackup="false"'));
 const java=readFileSync('android-offline/app/src/main/java/ru/gomes/vkach/awakening/preview/MainActivity.java','utf8');assert(java.includes('setAllowFileAccess(false)')&&java.includes('setAllowContentAccess(false)')&&java.includes('connect-src \'none\'')&&java.includes('ACTION_CREATE_DOCUMENT'));
 console.log('PASS offline preview: separate package/namespace, native export, no network permission, no sync/reset fixtures, no service-worker updates');
+
+const video=read('video.js'),journal=read('journal.js');
+assert(video.includes('video.src=')&&!video.includes("button('Далее'")&&video.includes('prologue-video.v2'));
+assert(journal.includes('all.findIndex')&&journal.includes("journal-draft")&&journal.includes("journal-restore"));
+assert(html.includes('id="fate-hourglass" type="button" tabindex="-1" inert aria-hidden="true"'));
+assert(html.includes("['journal','Дневник']")&&html.includes('todayPanel.open=false'));
+for(const f of ['prologue','open-throne','repair-rest-2','repair-rest-3','action-write','rank','tree','wardrobe','seal'])assert(existsSync(dir+'assets/awakening-video/'+f+'.mp4'));
+assert(java.includes('"video/mp4"'));

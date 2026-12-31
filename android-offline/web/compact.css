@@ -1,0 +1,37 @@
+/* Native preview only. Keep the existing castle and gameplay; reduce chrome. */
+#fate-hourglass{visibility:hidden!important;pointer-events:none!important}
+.citadel-shell-header .citadel-shell-status{font-size:11px!important;padding:4px 6px!important}
+.citadel-shell-title{font-size:14px!important;letter-spacing:.02em!important}
+.citadel-shell .citadel-today-panel{padding:4px 8px!important}
+.citadel-today-values{gap:4px!important;font-size:11px!important}
+.citadel-today-values span{padding:3px 5px!important}
+.citadel-shell-dock button{font-size:11px!important;padding:6px 2px!important}
+.citadel-system-dialog .na-panel,.na-panel{padding:4px 0}
+.na-panel .na-group{padding:7px;margin:6px 0;border-radius:8px}
+.na-panel .na-button{min-height:40px;padding:7px 9px;margin:2px;font-size:13px;border-radius:6px}
+.na-panel .na-group .na-full{margin:2px 0;width:100%}
+.na-panel .na-muted{margin:4px 0;line-height:1.35}
+.na-panel h3{font-size:17px;margin:6px 0}
+.na-panel label{margin:6px 0}
+.na-panel .na-self-card{margin:5px 0;padding:8px}
+.na-panel .na-self-metric{padding:6px}.na-panel .na-self-metric strong{font-size:17px}
+.na-panel .na-self-metrics{margin:5px 0;gap:5px}
+.na-nav-more{margin:4px 0;color:#cbb5d6}.na-nav-more summary{padding:8px 0}
+.offline-journal{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#17121e;color:#e8dfeb;box-sizing:border-box;font:15px system-ui;overflow:auto}
+.offline-journal::backdrop{background:#12101a}
+.oj-head{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:#1f1829;z-index:2;border-bottom:1px solid #51425b}
+.oj-head h2{color:#e6cda7;font:21px Georgia;margin:0}.oj-close{width:44px;font-size:24px!important;padding:0!important}
+.offline-journal button{border:1px solid #65566e;background:#292033;color:#e7dce9;border-radius:7px;min-height:44px;font:inherit;padding:9px 13px}
+.oj-tabs{display:flex;padding:8px 16px;gap:6px}.oj-tabs button{flex:1;background:transparent;border-color:transparent}.oj-tabs button[aria-pressed=true]{background:#34283f;border-color:#857096;color:#f0d7b4}
+.oj-page{max-width:680px;margin:auto;padding:6px 16px 24px;box-sizing:border-box}.oj-status:empty{display:none}.oj-status{color:#e5bda3}
+.oj-meta{margin:6px 0 15px;display:grid;gap:5px}.oj-meta strong{font:30px Georgia;color:#e8cba1}.oj-meta time,.oj-entry small{font-size:12px;color:#b8a9c2}
+.offline-journal textarea,.offline-journal input,.offline-journal select{box-sizing:border-box;width:100%;background:#201a28;color:#eee5f2;border:1px solid #51445a;border-radius:7px;font:16px system-ui;padding:12px}
+.offline-journal textarea{min-height:clamp(170px,41dvh,420px);line-height:1.65;resize:vertical;display:block}
+.oj-extra{margin:10px 0;color:#cbbcd4}.oj-extra summary{padding:9px 0;cursor:pointer}.oj-extra input,.oj-extra select{margin:4px 0}
+.oj-save{display:block;width:100%;background:#47344e!important;border-color:#9c7d9e!important;color:#fff4db!important;font-weight:600!important}.oj-subtle{margin-top:12px;background:none!important}
+.oj-list h3{font:17px Georgia;color:#d9bd98;margin:14px 0 7px}.oj-entry{display:grid;gap:5px;text-align:left;width:100%;margin:5px 0}.oj-entry span{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.4;color:#cbbcd2}.oj-entry strong{color:#e5cfad}.oj-empty{color:#b4a5be}
+#awakening-prologue .video-wrap{display:flex;flex-direction:column;justify-content:center;min-height:100%;max-width:880px;margin:auto;padding:16px;gap:12px;box-sizing:border-box}
+#awakening-prologue video{display:block;width:100%;aspect-ratio:16/9;background:#08070c;border:1px solid #443850;border-radius:4px}
+#awakening-prologue .video-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#awakening-prologue .video-actions button{min-height:44px;font:14px system-ui;padding:8px 13px}
+#awakening-prologue .video-caption{min-height:48px;color:#dbcbe4;font:16px Georgia;line-height:1.5;text-align:center}
