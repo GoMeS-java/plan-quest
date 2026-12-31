@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {readFileSync,existsSync} from 'node:fs';
+const dir='awakening-offline-preview/',read=p=>readFileSync(dir+p,'utf8');
+const html=read('index.html'),config=read('config.js'),db=read('localdb.js'),lab=read('new-awakening-lab.js');
+for(const f of ['cloud-sync.js','cloud-firebase.js','new-awakening-sync-lab.mjs','new-awakening-start-lab.js','sw.js'])assert(!existsSync(dir+f)&&!html.includes(`src="${f}"`));
+assert(html.includes('https://vkach-awakening.local.invalid')&&html.includes('window.AwakeningFiles'));assert(!html.includes('fonts.googleapis.com'));
+assert(config.includes('cloudEnabled:false')&&config.includes("clientId:''"));assert(db.includes("var PREFIX = 'plan.awakening-offline-preview.'"));assert(db.includes('function registerSW() { return;'));assert(db.includes('window.AwakeningFiles.save'));
+assert(lab.includes('stepGoal:6000,stepCeiling:12000'));assert(!lab.includes('const reset=group')&&!lab.includes('Начать новую тестовую историю'));
+assert(lab.includes('journal-awakening-'));assert(db.includes('импорт в активный профиль отключён'));
+const manifest=readFileSync('android-offline/app/src/main/AndroidManifest.xml','utf8');assert(manifest.includes('ru.gomes.vkach.awakening.preview')&&!manifest.includes('<uses-permission')&&manifest.includes('android:allowBackup="false"'));
+const java=readFileSync('android-offline/app/src/main/java/ru/gomes/vkach/awakening/preview/MainActivity.java','utf8');assert(java.includes('setAllowFileAccess(false)')&&java.includes('setAllowContentAccess(false)')&&java.includes('connect-src \'none\'')&&java.includes('ACTION_CREATE_DOCUMENT'));
+console.log('PASS offline preview: separate package/namespace, native export, no network permission, no sync/reset fixtures, no service-worker updates');

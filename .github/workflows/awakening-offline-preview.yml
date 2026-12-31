@@ -1,0 +1,46 @@
+name: Awakening Android offline preview
+on:
+  pull_request:
+    paths:
+      - 'android-offline/**'
+      - 'tools/build_awakening_offline.py'
+      - 'tools/build_awakening_lab.py'
+      - 'src/new-awakening*'
+      - 'tests/awakening-offline-preview*'
+      - '.github/workflows/awakening-offline-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    if: github.head_ref == 'feat/vkach-2-new-awakening' || github.ref == 'refs/heads/feat/vkach-2-new-awakening'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - run: bash android-offline/build-preview.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/awakening-offline-preview.mjs
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/awakening-offline-preview-browser.mjs
+      - run: git diff --exit-code -- docs/ src/config.js src/manifest.json src/sw.template.js cloud/database.rules.json firebase.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vkach-awakening-offline-preview
+          path: android-offline/out/
+          if-no-files-found: error
+          retention-days: 7
