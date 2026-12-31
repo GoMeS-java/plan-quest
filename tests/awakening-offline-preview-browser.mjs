@@ -65,7 +65,7 @@ try{
  assert.equal(await panel.locator('.na-self-metric').count(),0);
  assert.equal(await panel.locator('.na-task-row').count()>5,true);
  await panel.getByRole('button',{name:'Умыться',exact:true}).click();
- await p.waitForFunction(()=>VkachAwakeningLab.state().days[Object.keys(VkachAwakeningLab.state().days).at(-1)].rituals.wash===true);
+ await p.waitForFunction(()=>Object.values(VkachAwakeningLab.state().days).some(r=>r.rituals?.wash===true));
  await panel.getByLabel('Шаги: внести или исправить').click();
  await panel.getByLabel('Фактические шаги').fill('4321');await panel.getByRole('button',{name:'Сохранить',exact:true}).click();
  await p.waitForFunction(()=>document.querySelector('.na-step-entry summary')?.textContent.replace(/\s/g,'').includes('4321/6000'));

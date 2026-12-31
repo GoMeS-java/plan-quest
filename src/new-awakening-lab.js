@@ -75,7 +75,7 @@
      const day=compactSection(p,'День');
      if(plan.day.includes('steps')||plan.optional.includes('steps')){
        const steps=make('details',null,day);steps.className='na-step-entry';
-       const summary=make('summary',null,steps);make('span','Шаги',summary);make('span',(record.steps??0).toLocaleString('ru-RU')+' / '+profile.stepGoal.toLocaleString('ru-RU')+(plan.stepsDone?' ✓':''),summary).className='na-task-value';summary.setAttribute('aria-label','Шаги: внести или исправить');
+       const summary=make('summary',null,steps);make('span','Шаги',summary);make('span',(record.steps==null?'—':record.steps.toLocaleString('ru-RU'))+' / '+profile.stepGoal.toLocaleString('ru-RU')+(plan.stepsDone?' ✓':''),summary).className='na-task-value';summary.setAttribute('aria-label','Шаги: внести или исправить');
        const form=make('div',null,steps);form.className='na-inline-entry';const input=field(form,'Фактические шаги',record.steps,'number');input.inputMode='numeric';
        button(form,'Сохранить',()=>{if(input.value==='')throw Error('Введите количество');return event('steps',{amount:Number(input.value)});});
      }
