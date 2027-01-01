@@ -91,3 +91,8 @@ body.citadel-shell-active .citadel-system-dialog .na-panel .na-primary-action{di
 #money .compact-existing .goal,#wardrobe .compact-existing .profile-journey{margin:4px 0}
 #food .food-entry{padding:9px;margin:5px 0}#food .food-entry details{margin:4px 0}#food details>summary{min-height:44px;box-sizing:border-box;padding:11px 5px}
 #food .food-nutrients{gap:5px}#food .food-library-search{padding:4px 0}
+.na-adaptive-plan{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #ffffff19}
+.na-adaptive-plan strong{white-space:nowrap;color:#e3cda7;font-variant-numeric:tabular-nums}
+.na-rating{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.na-rating .na-button{min-width:0;padding:10px 4px;white-space:normal;font-size:0.92rem}
+.na-prescription{display:block;color:#e3cda7;font-size:1.35rem;margin:10px 0}

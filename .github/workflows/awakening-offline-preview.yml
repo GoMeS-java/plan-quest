@@ -40,6 +40,7 @@ jobs:
           node-version: '22'
       - run: bash android-offline/build-preview.sh
       - run: node tests/awakening-offline-preview.mjs
+      - run: node tests/awakening-adaptive-offline.mjs
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: node tests/awakening-offline-preview-browser.mjs

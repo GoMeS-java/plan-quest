@@ -67,7 +67,7 @@ try{
  await panel.getByRole('button',{name:'Умыться',exact:true}).click();
  await p.waitForFunction(()=>Object.values(VkachAwakeningLab.state().days).some(r=>r.rituals?.wash===true));
  await panel.getByLabel('Шаги: внести или исправить').click();
- await panel.getByLabel('Фактические шаги').fill('4321');await panel.getByRole('button',{name:'Сохранить',exact:true}).click();
+ await panel.getByLabel('Фактические шаги').fill('4321');await panel.getByRole('button',{name:'Легко',exact:true}).click();
  await p.waitForFunction(()=>document.querySelector('.na-step-entry summary')?.textContent.replace(/\s/g,'').includes('4321/6000'));
  await p.screenshot({path:'test-results/offline-compact-today.png'});
  await panel.getByRole('button',{name:'Отчёт за 7 дней',exact:true}).click();
@@ -106,8 +106,13 @@ try{
  await p.evaluate(()=>window.__citadelShell.openSystem('today','Сегодня'));await panel.getByText('Другие разделы').click();await panel.getByRole('button',{name:'Тренировки',exact:true}).click();
  assert.equal(await panel.getByLabel('Подходы (если выполнялись)').first().isVisible(),false);
  assert.equal(await panel.getByLabel('Комментарий (необязательно)').isVisible(),false);
- await panel.getByLabel('Фактическое время, мин.').fill('5');await panel.getByRole('button',{name:'Записать домашнюю тренировку'}).click();await p.waitForFunction(()=>Object.values(VkachAwakeningLab.state().days).some(d=>Object.values(d.workouts||{}).some(w=>w.minutes===5)));
- await panel.getByRole('button',{name:'‹ Сегодня'}).click();await panel.getByText('Другие разделы').click();await panel.getByRole('button',{name:'Медитация',exact:true}).click();assert.equal(await panel.getByLabel('Продолжительность (мин.)').isVisible(),false);await panel.getByRole('button',{name:'Начать',exact:true}).click();await panel.getByRole('button',{name:'Пауза',exact:true}).waitFor();await panel.getByRole('button',{name:'Завершить',exact:true}).click();
+ assert.equal(await panel.getByLabel('Фактическое время, мин.').isVisible(),false);
+ await panel.getByRole('button',{name:'Начать тренировку',exact:true}).click();
+ await panel.getByText('Вставание со стула',{exact:true}).waitFor();await panel.getByRole('button',{name:'Легко',exact:true}).click();
+ await panel.getByText('Отжимания от стены',{exact:true}).waitFor();await panel.getByRole('button',{name:'Нормально',exact:true}).click();
+ await panel.getByText('Подъём коленей сидя',{exact:true}).waitFor();await panel.getByRole('button',{name:'Тяжело',exact:true}).click();
+ await panel.getByRole('button',{name:'Сохранить занятие',exact:true}).click();await p.waitForFunction(()=>Object.values(VkachAwakeningLab.state().days).some(d=>Object.values(d.workouts||{}).some(w=>w.exercises.length===3&&w.effort==='hard')));
+ await panel.getByRole('button',{name:'‹ Сегодня'}).click();await panel.getByText('Другие разделы').click();await panel.getByRole('button',{name:'Медитация',exact:true}).click();assert.equal(await panel.getByLabel('Продолжительность (мин.)').isVisible(),false);await panel.getByRole('button',{name:'Начать',exact:true}).click();await panel.getByRole('button',{name:'Пауза',exact:true}).waitFor();await p.waitForTimeout(1200);await panel.getByRole('button',{name:'Завершить',exact:true}).click();await panel.getByText('Как прошла медитация?').waitFor();await panel.getByRole('button',{name:'Нормально',exact:true}).click();await p.waitForFunction(()=>VkachAwakeningLab.state().timer.feedback==='normal');
  await p.evaluate(()=>window.__citadelShell.openFood(false));const food=p.locator('#food');await food.getByRole('button',{name:'Добавить еду',exact:true}).click();await food.getByRole('button',{name:'‹ Дневник питания',exact:true}).click();await food.getByRole('button',{name:'Добавить еду',exact:true}).waitFor();
  await p.evaluate(()=>window.__citadelShell.openSystem('money','Финансы'));const money=p.locator('#money');assert.equal(await money.locator('#log').isVisible(),false);await money.getByText('Операции',{exact:true}).click();assert.equal(await money.locator('#log').evaluate(n=>n.closest('details').open),true);
  await p.evaluate(()=>window.__citadelShell.openSystem('wardrobe','Профиль'));assert.equal(await p.locator('#profile-portrait').evaluate(n=>n.open),false);

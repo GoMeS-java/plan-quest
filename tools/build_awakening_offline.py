@@ -42,9 +42,10 @@ p.write_text(s)
 manifest=json.loads((out/'manifest.json').read_text());manifest.update(name='Вкач · Проверка',short_name='Вкач Проверка',id='./offline-preview');(out/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False))
 
 # Independent full-screen notebook; keep the original directed in-engine scenes.
-for file in ['journal.js','intro.js','compact.css','compact-layout.js']:
+for file in ['journal.js','intro.js','compact.css','compact-layout.js','adaptive.js']:
  shutil.copy(root/'android-offline/web'/file,out/file)
 change('index.html','<script src="new-awakening-prologue.js"></script>','<script src="new-awakening-prologue.js"></script><script src="intro.js"></script><script src="journal.js"></script><script src="compact-layout.js"></script>')
+change('index.html','<script src="new-awakening-lab.js"></script>','<script src="adaptive.js"></script><script src="new-awakening-lab.js"></script>')
 change('index.html','</head>','<link rel="stylesheet" href="compact.css"></head>')
 # Retain the hourglass DOM for legacy layout calculations but make it invisible/inert.
 change('index.html','id="fate-hourglass" type="button"','id="fate-hourglass" type="button" tabindex="-1" inert aria-hidden="true"')

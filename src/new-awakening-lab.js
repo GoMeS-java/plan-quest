@@ -23,6 +23,33 @@
  function group(parent,key,label){const d=make('details',null,parent);d.className='na-group';d.open=openedGroups.has(key)?openedGroups.get(key):!C.offlinePreview;d.ontoggle=()=>openedGroups.set(key,d.open);make('summary',label,d);return d;}
  function ensure(){if(state()||booting)return;booting=true;const d=date(),next=new Date();next.setMonth(next.getMonth()+1,1);PlanDB.runTransaction(tx=>{if(!tx.get(PATH))tx.set(PATH,A.profile({epoch:'lab-'+crypto.randomUUID(),startDay:d,gymEarliest:A.localDay(next),stepGoal:1000,stepCeiling:7000}));}).finally(()=>{booting=false;});}
  function event(type,extra={},day=date()){return PlanDB.runTransaction(tx=>{const p=tx.get(PATH);if(!p)throw Error('Тестовый профиль ещё не готов');const next=A.apply(p,{epoch:p.epoch,type,day,...extra});tx.set(PATH,next);return next;});}
+ function adaptive(action,day=date()){return PlanDB.runTransaction(tx=>{const p=tx.get(PATH);if(!p)throw Error('Профиль ещё не готов');const next=window.VkachAdaptive.apply(p,day,action);tx.set(PATH,next);return next;});}
+ function ratings(parent,fn){const r=row(parent);r.classList.add('na-rating');for(const [v,label] of [['easy','Легко'],['normal','Нормально'],['hard','Тяжело']])button(r,label,()=>fn(v));return r;}
+ function adaptiveWorkout(p,profile){
+   const coach=window.VkachAdaptive,a=coach.get(profile),session=a.session;
+   if(session){
+     const item=session.plan[session.index];
+     if(item&&session.day===date()){
+       const card=compactSection(p,'Упражнение '+(session.index+1)+' из '+session.plan.length);
+       title(card,item.label);const count=make('strong',item.reps+' повторений · 1 подход',card);count.className='na-prescription';
+       const adjust=group(card,'adaptive-reps-'+item.kind,'Изменить число повторений');const actual=field(adjust,'Сколько сделал',item.reps,'number');actual.min=1;actual.max=item.reps;actual.inputMode='numeric';
+       text(card,'Как далось упражнение?');ratings(card,rating=>adaptive({type:'exercise',id:session.id,index:session.index,reps:Number(actual.value),rating}));
+       button(card,'Пропустить',()=>adaptive({type:'exercise',id:session.id,index:session.index,skip:true}));text(card,'Не продолжай через боль. Можно остановиться в любой момент.');
+     }else{title(p,session.done.length?'Занятие завершено':'Отдых');text(p,session.done.length?'Выполнено упражнений: '+session.done.length:'Выполненных упражнений нет.');}
+     if(session.done.length)button(p,'Сохранить занятие',()=>adaptive({type:'finish',id:session.id,now:Date.now()})).classList.add('na-primary-action');
+     else button(p,'Закончить без записи',()=>adaptive({type:'finish',id:session.id,discard:true}));
+     return true;
+   }
+   const done=Object.values(profile.days[date()]?.workouts||{}).some(w=>w.type==='home');
+   if(done)text(p,'Домашнее занятие сегодня записано.');
+   const plan=coach.plan(profile,profile.mode!=='normal');const section=compactSection(p,'Твой план');
+   for(const x of plan){const line=make('div',null,section);line.className='na-adaptive-plan';make('span',x.label,line);make('strong',x.reps+' × 1',line);}
+   if(a.notice&&a.notice.day===date())text(p,a.notice.text);
+   text(p,'Около 5 минут · в комфортном темпе. При боли или плохом самочувствии остановись.');
+   if(!done&&profile.mode!=='recovery'){button(p,'Начать тренировку',()=>adaptive({type:'begin',id:crypto.randomUUID(),now:Date.now()})).classList.add('na-primary-action');}
+   if(!done)button(p,'Лёгкий вариант',()=>adaptive({type:'begin',id:crypto.randomUUID(),light:true,now:Date.now()}));
+   return false;
+ }
  function openPrologue(fromStart=false){return window.VkachAwakeningPrologue?.open(window.__awakeningPrologueSprite?.(),{onFinish:fromStart?()=>window.__citadelShell?.tutorialNavigate('overview'):undefined});}
  function tab(t){activeTab=t;editId=null;renderKey='';render('today',true);if(compact){compactTitle(compactTitles[t]||'Сегодня');const p=panels.today;if(p)topOfPanel(p);}}
  function host(id){if(panels[id])return panels[id];const target=document.getElementById(id);if(!target)return null;Array.from(target.children).forEach(n=>{n.classList.add('na-legacy');n.inert=true;});const p=make('div',null,target);p.className='na-panel';panels[id]=p;return p;}
@@ -75,9 +102,9 @@
      const day=compactSection(p,'День');
      if(plan.day.includes('steps')||plan.optional.includes('steps')){
        const steps=make('details',null,day);steps.className='na-step-entry';
-       const summary=make('summary',null,steps);make('span','Шаги',summary);make('span',(record.steps==null?'—':record.steps.toLocaleString('ru-RU'))+' / '+profile.stepGoal.toLocaleString('ru-RU')+(plan.stepsDone?' ✓':''),summary).className='na-task-value';summary.setAttribute('aria-label','Шаги: внести или исправить');
+       const summary=make('summary',null,steps);make('span','Шаги',summary);make('span',(record.steps==null?'—':record.steps.toLocaleString('ru-RU'))+' / '+(record.stepGoal??profile.stepGoal).toLocaleString('ru-RU')+(plan.stepsDone?' ✓':''),summary).className='na-task-value';summary.setAttribute('aria-label','Шаги: внести или исправить');
        const form=make('div',null,steps);form.className='na-inline-entry';const input=field(form,'Фактические шаги',record.steps,'number');input.inputMode='numeric';
-       button(form,'Сохранить',()=>{if(input.value==='')throw Error('Введите количество');return event('steps',{amount:Number(input.value)});});
+       if(window.VkachAdaptive){text(form,'Как далась ходьба?');ratings(form,rating=>{if(input.value==='')throw Error('Введите количество');return adaptive({type:'steps',amount:Number(input.value),rating});});button(form,'Сохранить без оценки',()=>{if(input.value==='')throw Error('Введите количество');return event('steps',{amount:Number(input.value)});});}else button(form,'Сохранить',()=>{if(input.value==='')throw Error('Введите количество');return event('steps',{amount:Number(input.value)});});
      }
      compactTask(day,'Питание',todayFood?.complete?'Заполнено':todayFood?.items?'Есть записи':'',()=>window.__citadelShell.openFood(true),!!todayFood?.complete);
      if(plan.day.includes('meditation'))compactTask(day,'Медитация',plan.meditationDone?'Выполнено':(profile.meditationTarget??300)/60+' мин',()=>tab('meditation'),plan.meditationDone);
@@ -89,6 +116,7 @@
      if(plan.scheduled.includes('gym-workout'))compactTask(s,'Тренировка в зале','',()=>tab('workouts'),plan.workoutDone);
      if(plan.scheduled.includes('reading'))compactTask(s,'Чтение',plan.readingPages+'/10 стр.',()=>tab('books'),plan.readingPages>=10);
    }
+   if(window.VkachAdaptive){const ready=['reading','gym'].find(k=>A.eligible(profile,k,date()));if(ready){const offer=compactSection(p,'Доступна новая фаза');text(offer,ready==='reading'?'Путь Знаний':'Пробуждение Силы');button(offer,'Начать',()=>event('activate',{kind:ready,confirmed:true}));button(offer,'Не сейчас',()=>event('phase-defer',{kind:ready,days:7}));}}
    compactLinkGrid(p);
  }
  function compactReport(p,prof){
@@ -139,10 +167,12 @@
  function compactMeditation(p,profile){
    const output=make('div','00:00',p);output.className='na-clock';
    const current=profile.timer?.state?.status||'idle',controls=make('div',null,p);controls.className='na-compact-links na-body-links';
+   const awaiting=window.VkachAdaptive&&current==='finished'&&profile.timer.recorded&&!profile.timer.feedback&&A.elapsed(profile.timer.state,0)>0;
+   if(awaiting){text(p,'Как прошла медитация?');ratings(p,rating=>adaptive({type:'meditation',id:profile.timer.id,rating},profile.timer.day||date()));button(p,'Без оценки',()=>adaptive({type:'meditation',id:profile.timer.id,rating:'skip'},profile.timer.day||date()));}
    if(current==='running'){button(controls,'Пауза',()=>timerAction('pause'));button(controls,'Завершить',()=>timerAction('finish'));}
    else if(current==='paused'){button(controls,'Продолжить',()=>timerAction('resume'));button(controls,'Завершить',()=>timerAction('finish'));}
-   else button(controls,'Начать',()=>timerAction('start')).classList.add('na-primary-action');
-   const tick=()=>{const t=state()?.timer?.state,sec=t?A.elapsed(t,Date.now()):0;output.textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');};tick();timerTick=setInterval(tick,250);
+   else if(!awaiting)button(controls,'Начать',()=>timerAction('start')).classList.add('na-primary-action');
+   const tick=()=>{const t=state()?.timer?.state,sec=t?A.elapsed(t,Date.now()):0;const remaining=t&&['running','paused'].includes(t.status)?Math.max(0,(state()?.timer?.target??profile.meditationTarget??300)-sec):t?.status==='finished'?sec:profile.meditationTarget??300;output.textContent=String(Math.floor(remaining/60)).padStart(2,'0')+':'+String(remaining%60).padStart(2,'0');};tick();timerTick=setInterval(tick,250);
    text(p,'Сегодня: '+Math.floor((profile.days[date()]?.meditationSeconds??0)/60)+' мин · ориентир '+(profile.meditationTarget??300)/60+' мин');
    const settings=group(p,'compact-meditation-settings','Настройки таймера');const target=field(settings,'Продолжительность (мин.)',(profile.meditationTarget??300)/60,'number');button(settings,'Сохранить ориентир',()=>event('meditation-target',{seconds:Number(target.value)*60}));
  }
@@ -168,10 +198,15 @@
   }else if(activeTab==='progress'){
    progressPanel(p,profile);
   }else if(activeTab==='balance'){
-   if(!compact)title(p,'Хранитель Равновесия');if(!compact){const momentPrefs=make('div',null,p);window.VkachAwakeningMomentsLab?.renderArchive(momentPrefs);}text(p,'Как тебе текущий ритм? Оценка для повышения нагрузки действует 7 дней.');const r=row(p);for(const [id,label] of [['easy','Легко'],['normal','Нормально'],['hard','Тяжело']])button(r,label,()=>event('check',{value:id}),profile.readiness===id);
-   title(p,'Режим дня');const m=row(p);for(const [id,label] of Object.entries(modes))button(m,label,()=>event('mode',{value:id}),profile.mode===id);
+   if(!compact)title(p,'Хранитель Равновесия');if(!compact){const momentPrefs=make('div',null,p);window.VkachAwakeningMomentsLab?.renderArchive(momentPrefs);}
+   const coach=compact&&window.VkachAdaptive?window.VkachAdaptive.get(profile):null;
+   if(coach){title(p,'Твой ритм · '+modes[profile.mode]);text(p,coach.notice?.text||'План подстраивается по отметкам после занятий.');}
+   const rhythm=coach?group(p,'adaptive-rhythm','Изменить режим вручную'):p;
+   text(rhythm,'Как тебе текущий ритм?');const r=row(rhythm);for(const [id,label] of [['easy','Легко'],['normal','Нормально'],['hard','Тяжело']])button(r,label,()=>event('check',{value:id}),profile.readiness===id);
+   title(rhythm,'Режим дня');const m=row(rhythm);for(const [id,label] of Object.entries(modes))button(m,label,()=>event('mode',{value:id}),profile.mode===id);
    for(const [id,label] of [['reading','Путь Знаний'],['gym','Пробуждение Силы']]){if(compact&&!profile.phases[id]&&!A.eligible(profile,id,date()))continue;title(p,label);if(profile.phases[id])text(p,'Открыто добровольно');else if(A.eligible(profile,id,date())){button(p,'Начать',()=>event('activate',{kind:id,confirmed:true}));button(p,'Отложить на неделю',()=>event('phase-defer',{kind:id,days:7}));button(p,'Продлить адаптацию',()=>event('phase-defer',{kind:id,days:14}));}else text(p,'Не требуется сейчас');}
-   const next=A.nextStep(profile,date());if(next!==null)button(p,'Принять новый ориентир '+next,()=>event('step-goal',{amount:next,confirmed:true}));const stepsSettings=compact?group(p,'compact-step-settings','Ориентир шагов'):p;const i=field(stepsSettings,'Облегчить ориентир шагов',profile.stepGoal,'number');button(stepsSettings,'Сохранить',()=>event('step-goal',{amount:Number(i.value)}));
+   if(coach){const settings=group(p,'adaptive-settings','Автопрогрессия');text(settings,'После 3 лёгких занятий — небольшой рост, после 2 тяжёлых — облегчение. Первые 14 дней без повышения.');button(settings,coach.enabled?'Отключить повышение':'Включить повышение',()=>adaptive({type:'preferences',enabled:!coach.enabled}));}
+   const next=A.nextStep(profile,date());if(next!==null&&!coach)button(p,'Принять новый ориентир '+next,()=>event('step-goal',{amount:next,confirmed:true}));const stepsSettings=compact?group(p,'compact-step-settings','Ориентир шагов'):p;const i=field(stepsSettings,'Облегчить ориентир шагов',profile.stepGoal,'number');button(stepsSettings,'Сохранить',()=>event('step-goal',{amount:Number(i.value)}));
    const reset=group(p,'reset-rehearsal','Проверка нового старта');text(reset,'Только искусственный пример. Активные записи не читаются, не изменяются и не удаляются.');const result=text(reset,'');button(reset,'Проверить резервную копию и новое начало',async()=>{await resetRehearsal();result.textContent='Копия проверена · восстановление из архива проверено · старое поколение отвергнуто.';});
    if(window.VkachAwakeningStartLab){
      const start=group(p,'start-vault','Новое Пробуждение · репетиция');
@@ -213,13 +248,15 @@
    const addBook=compact?group(p,'compact-book-add','＋ Новая книга'):p;const t=field(addBook,'Название'),a=field(addBook,'Автор'),total=field(addBook,'Всего страниц (необязательно)','','number'),current=field(addBook,'Уже прочитано (необязательно)','','number');button(addBook,'Добавить книгу',()=>event('book',{id:crypto.randomUUID(),title:t.value,author:a.value,total:total.value?Number(total.value):null,page:current.value?Number(current.value):0}));
    for(const finished of [false,true]){const list=Object.entries(profile.books).filter(([,b])=>b.finished===finished);if(compact&&!list.length)continue;const bookHost=compact&&finished?group(p,'compact-book-finished','Завершённые · '+list.length):p;if(!compact)title(p,finished?'Завершённые книги':'Начатые книги');for(const [id,b] of list){
      const card=group(bookHost,'book-'+id,b.title);text(card,(b.author?b.author+' · ':'')+b.page+(b.total?'/'+b.total:'')+' страниц');
-     if(!finished){const i=field(card,'Прочитано страниц','','number');button(card,'Записать',()=>event('read',{id,session:crypto.randomUUID(),pages:Number(i.value)}));if(b.total===null)button(card,'Завершить книгу',()=>{if(confirm('Отметить книгу завершённой?'))return event('book-finish',{id,confirmed:true});});}
+     if(!finished){const quick=compact?Math.min(10,b.total===null?10:b.total-b.page):0;if(quick>0)button(card,'Прочитал '+quick+' стр.',()=>event('read',{id,session:crypto.randomUUID(),pages:quick})).classList.add('na-primary-action');const manualRead=compact?group(card,'book-custom-'+id,'Другое количество'):card;const i=field(manualRead,'Прочитано страниц','','number');button(manualRead,'Записать',()=>event('read',{id,session:crypto.randomUUID(),pages:Number(i.value)}));if(b.total===null)button(card,'Завершить книгу',()=>{if(confirm('Отметить книгу завершённой?'))return event('book-finish',{id,confirmed:true});});}
      const edit=group(card,'book-edit-'+id,'Редактировать сведения');const name=field(edit,'Название книги',b.title),author=field(edit,'Автор книги',b.author),size=field(edit,'Объём книги',b.total,'number');button(edit,'Сохранить сведения',()=>event('book-edit',{id,title:name.value,author:author.value,total:size.value?Number(size.value):null}));}
    }
    const readHistory=compact?group(p,'compact-read-history','История чтения'):p;if(!compact)title(p,'История чтения');for(const [d,r] of Object.entries(profile.days).sort(([a],[b])=>b.localeCompare(a))){const sessions=Object.values(r.reading);if(sessions.length)text(readHistory,d+' · '+sessions.map(x=>(profile.books[x.book]?.title||'Книга')+' — '+x.pages+' стр.').join('; '));}
 
   }else if(activeTab==='workouts'){
    if(!compact){title(p,'Движение по готовности');text(p,'Записывай фактическую нагрузку. Можно изменить дни, облегчить или пропустить занятие.');}
+   const adaptiveUI=compact&&window.VkachAdaptive;if(adaptiveUI&&adaptiveWorkout(p,profile))return;
+   const manual=adaptiveUI?group(p,'compact-workout-manual','Записать своё занятие'):p;
    const labels={'chair-squat':'Приседание до стула','wall-pushup':'Отжимания от стены','supported-pushup':'Отжимания от высокой опоры','gentle-core':'Щадящее упражнение для кора','other':'Другое движение'};
    const focusLabels={technique:'Поработать над техникой',reps:'Обсудить количество повторений',variation:'Выбрать другой вариант',set:'Обсудить дополнительный подход'};
    const workoutSettings=compact?make('div',null):p;const focus=group(workoutSettings,'exercise-focus','Мягкая прогрессия');
@@ -229,16 +266,16 @@
    const days=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];const scheduleHost=compact?group(workoutSettings,'compact-workout-schedule','Расписание тренировок'):p;
    for(const kind of profile.phases.gym?['home','gym']:['home']){text(scheduleHost,kind==='home'?'Дни домашних занятий':'Дни зала (не более двух)');const selected=new Set(kind==='gym'?(profile.gymDays??[]):(profile.workoutDays??[2,5])),schedule=row(scheduleHost);
    for(let i=0;i<7;i++)button(schedule,days[i],()=>{const next=new Set(selected);if(next.has(i))next.delete(i);else if(next.size<2)next.add(i);else throw Error('Выбери не более двух дней');return event('workout-days',{kind,days:[...next]});},selected.has(i));}
-   const minutes=field(p,'Фактическое время, мин.','','number'),entries=[];minutes.inputMode='numeric';const exerciseHost=compact?group(p,'compact-exercises','Упражнения (подходы и повторения)'):p;
+   const minutes=field(manual,'Фактическое время, мин.','','number'),entries=[];minutes.inputMode='numeric';const exerciseHost=compact?group(manual,'compact-exercises','Упражнения (подходы и повторения)'):p;
    for(const [kind,label] of Object.entries(labels)){const g=group(exerciseHost,'exercise-'+kind,label);const sets=field(g,'Подходы (если выполнялись)','','number'),reps=field(g,'Повторения в подходе (необязательно)','','number');entries.push({kind,sets,reps});}
-   const extra=compact?group(p,'compact-workout-extra','Самочувствие и комментарий'):p;const effort=make('select',null,make('label','Самочувствие после занятия',extra));for(const [v,l] of [['','Не отмечать'],['easy','Легко'],['normal','Нормально'],['hard','Тяжело']]){const opt=make('option',l,effort);opt.value=v;}
+   const extra=compact?group(manual,'compact-workout-extra','Самочувствие и комментарий'):p;const effort=make('select',null,make('label','Самочувствие после занятия',extra));for(const [v,l] of [['','Не отмечать'],['easy','Легко'],['normal','Нормально'],['hard','Тяжело']]){const opt=make('option',l,effort);opt.value=v;}
    const notes=field(extra,'Комментарий (необязательно)');
    const save=kind=>event('workout',{id:crypto.randomUUID(),kind,minutes:Number(minutes.value),notes:notes.value,effort:effort.value||null,exercises:entries.filter(x=>x.sets.value).map(x=>({kind:x.kind,sets:Number(x.sets.value),reps:x.reps.value?Number(x.reps.value):null}))});
-   button(p,'Записать домашнюю тренировку',()=>save('home')).classList.add('na-primary-action');if(profile.phases.gym)button(p,'Записать тренировку в зале',()=>save('gym'));if(compact){const settings=group(p,'compact-workout-settings','Настройки тренировок');settings.append(workoutSettings);}
+   button(manual,'Записать домашнюю тренировку',()=>save('home')).classList.add('na-primary-action');if(profile.phases.gym)button(manual,'Записать тренировку в зале',()=>save('gym'));if(compact){const settings=group(p,'compact-workout-settings','Настройки тренировок');settings.append(workoutSettings);}
    const workoutHistory=compact?group(p,'compact-training-history','История тренировок'):p;if(!compact)title(p,'История тренировок');for(const [d,r] of Object.entries(profile.days).sort(([a],[b])=>b.localeCompare(a)))for(const w of Object.values(r.workouts)){text(workoutHistory,d+' · '+(w.type==='gym'?'Зал':'Дом')+' · '+w.minutes+' мин.');for(const x of w.exercises||[])text(workoutHistory,labels[x.kind]+' · '+x.sets+' подходов'+(x.reps?' × '+x.reps:''));}
   }else if(activeTab==='seals'){if(!compact)title(p,'Печати Пробуждения');const lockedSeals=compact?make('div',null):p;if(!Object.keys(profile.seals).length)text(p,'Печати появятся в процессе развития.');for(const [id,[branch,description]] of Object.entries(sealInfo)){const d=profile.seals[id];if(!d&&secretSeals.has(id))continue;const card=group(compact&&!d?lockedSeals:p,'seal-'+id,(d?'✦ ':'◇ ')+sealNames[id]);text(card,branch+' · '+(d?'Открыто '+d+' · +1 осколок':description));}if(compact){group(p,'compact-seals-locked','Неоткрытые печати').append(lockedSeals);button(p,'Летопись',()=>tab('chronicle'));return;}text(p,'Некоторые печати остаются тайной.');title(p,'Летопись');const moments=make('div',null,p);window.VkachAwakeningMomentsLab?.renderArchive(moments);button(p,'Пересмотреть пролог · Враг в отражении',openPrologue);for(const e of A.chronicle(profile,purchases()))text(p,e.day+' · '+chronicleText(e));}
  }
- async function timerAction(action){await PlanDB.runTransaction(tx=>{const p=tx.get(PATH);let t=p.timer;if(action==='start'&&(!t||t.state.status==='finished'))t={id:crypto.randomUUID(),state:A.timer(null,'start',Date.now())};else if(t)t={...t,state:A.timer(t.state,action,Date.now())};if(!t)return;if(action==='finish'&&t.state.status==='finished'&&!t.recorded){const sec=A.elapsed(t.state,Date.now());let next=p;if(sec>0)next=A.apply(p,{epoch:p.epoch,day:date(),type:'meditation',id:t.id,seconds:sec});next.timer={...t,recorded:true};tx.set(PATH,next);}else tx.set(PATH,{...p,timer:t});});}
+ async function timerAction(action){await PlanDB.runTransaction(tx=>{const p=tx.get(PATH);let t=p.timer;if(action==='start'&&(!t||t.state.status==='finished'))t={id:crypto.randomUUID(),state:A.timer(null,'start',Date.now()),...(compact&&window.VkachAdaptive?{target:p.meditationTarget??300,day:date()}:{} )};else if(t)t={...t,state:A.timer(t.state,action,Date.now())};if(!t)return;if(action==='finish'&&t.state.status==='finished'&&!t.recorded){const sec=A.elapsed(t.state,Date.now());let next=p;if(sec>0)next=A.apply(p,{epoch:p.epoch,day:t.day||date(),type:'meditation',id:t.id,seconds:sec});next.timer={...t,recorded:true};tx.set(PATH,next);}else tx.set(PATH,{...p,timer:t});});}
  function weekPanel(p,prof){if(compact){compactWeekly(p,prof);return;}title(p,'Квесты недели');button(p,'Долгосрочные цели',()=>window.__citadelShell.openSystem('goals','Цели'));const w=prof.weeks[A.week(date())]||{};
    for(const [k,v] of Object.entries(weekTasks)){if(k==='workout-review')text(p,v+': '+A.weeklyCount(prof,A.week(date()),'home')+' из '+(prof.workoutDays??[2,5]).length);else button(p,v,()=>event('weekly',{id:k,done:!w[k]}),!!w[k]);}
    const i=field(p,'Своё еженедельное задание');button(p,'Добавить',()=>event('weekly-definition',{id:crypto.randomUUID(),title:i.value}));
@@ -252,7 +289,7 @@
  function roomValue(metric,d){const p=state(),r=p?.days[d];if(!p||d<p.startDay)return null;if(metric==='activity')return r?.steps??null;if(metric==='habits')return r?100*Object.values(r.rituals).filter(Boolean).length/6:null;if(metric==='aspects')return Object.values(p.seals).filter(x=>x===d).length||null;if(metric==='tasks'){if(!r&&!p.journalDays?.[d])return null;const n=6+1;return 100*(Object.values(r?.rituals||{}).filter(Boolean).length+(p.journalDays?.[d]?1:0))/n;}return null;}
  function weightRecords(prof){return Object.entries(PlanSync._docs()).filter(([k,v])=>k.startsWith('weights/')&&v.d&&Number.isFinite(v.d.kg)&&v.d.kg>0&&typeof v.d.date==='string'&&v.d.date>=prof.startDay&&v.d.date<=date()).map(([path,v])=>({...v.d,path})).sort((a,b)=>a.date.localeCompare(b.date)||(a.ts||0)-(b.ts||0));}
  function weightData(prof){return Object.fromEntries(weightRecords(prof).map(w=>[w.date,w.kg]));}
- function personalProgress(prof){return VkachAwakeningProgress.project(prof,date(),weightRecords(prof),{food:records('food-meals').filter(x=>!x.deleted).map(x=>x.date),completeFood:records('food-days').filter(x=>x.complete).map(x=>x.date)});}
+ function personalProgress(prof){const rs=weightRecords(prof);return VkachAwakeningProgress.project(compact&&prof.startWeight==null&&rs.length?{...prof,startWeight:rs[0].kg}:prof,date(),rs,{food:records('food-meals').filter(x=>!x.deleted).map(x=>x.date),completeFood:records('food-days').filter(x=>x.complete).map(x=>x.date)});}
  const kg=x=>Number(x).toLocaleString('ru-RU',{maximumFractionDigits:1})+' кг';
  const signed=x=>(x>0?'+':x<0?'−':'')+kg(Math.abs(x));
  function metric(host,label,value,note){const n=make('div',null,host);n.className='na-self-metric';make('span',label,n);make('strong',value,n);if(note)make('small',note,n);}
@@ -298,7 +335,7 @@
    const input=field(p,'Название цели'),description=field(p,'Описание цели');button(p,'Добавить цель',()=>event('goal',{id:crypto.randomUUID(),title:input.value,description:description.value}));
    for(const [status,label] of [['active','Текущие'],['done','Завершённые'],['archived','Архив']]){title(p,label);for(const [key,g] of Object.entries(prof.goals).filter(([,g])=>g.status===status)){const card=group(p,'goal-'+key,g.title);const name=field(card,'Название',g.title),desc=field(card,'Описание',g.description);button(card,'Сохранить изменения',()=>event('goal',{id:key,title:name.value,description:desc.value,status}));for(const [next,label] of [['active','Возобновить'],['done','Завершить'],['archived','Архивировать']])if(status!==next)button(card,label,()=>event('goal',{id:key,...g,status:next}));}}
  }
- function render(id,force=false){ensure();const prof=state(),p=host(id);if(!p||!prof)return;let data;if(id==='today'&&activeTab==='today')data=[A.plan(prof,date()),prof.days[date()],prof.mode,prof.stepGoal,prof.phases,prof.reminders,todayFood,...(compact?[]:[personalProgress(prof)])];else if(id==='today'&&['progress','chronicle'].includes(activeTab))data=[personalProgress(prof),A.construction(prof,purchases()),...(activeTab==='chronicle'?[chronicle(),visualLedger(),clothingLedger()]:[])];else if(id==='week')data=[prof.weeks,prof.weeklyDefs,prof.workoutDays,A.weeklyCount(prof,A.week(date()),'home')];else if(id==='goals')data=[prof.goals,prof.startWeight,prof.targetWeight,weightData(prof),finance(),prof.stepGoal,A.growth(prof,date()).body];else if(id==='shop')data=economy();else data=prof;
+ function render(id,force=false){ensure();const prof=state(),p=host(id);if(!p||!prof)return;let data;if(id==='today'&&activeTab==='today')data=[A.plan(prof,date()),prof.days[date()],prof.mode,prof.stepGoal,prof.phases,prof.reminders,prof.adaptive,todayFood,...(compact?[]:[personalProgress(prof)])];else if(id==='today'&&['progress','chronicle'].includes(activeTab))data=[personalProgress(prof),A.construction(prof,purchases()),...(activeTab==='chronicle'?[chronicle(),visualLedger(),clothingLedger()]:[])];else if(id==='week')data=[prof.weeks,prof.weeklyDefs,prof.workoutDays,A.weeklyCount(prof,A.week(date()),'home')];else if(id==='goals')data=[prof.goals,prof.startWeight,prof.targetWeight,weightData(prof),finance(),prof.stepGoal,A.growth(prof,date()).body];else if(id==='shop')data=economy();else data=prof;
    const sig=JSON.stringify([id,data,activeTab,editId,search,month,selectedDay,date(),new Date().getHours()]);if(!force&&(p.contains(document.activeElement)&&document.activeElement.matches('input,textarea,select')||renderSignatures.get(id)===sig))return;renderSignatures.set(id,sig);if(id==='today'){renderKey=sig;clearInterval(timerTick);}p.replaceChildren();if(id==='today')todayPanel(p,prof);else if(id==='week')weekPanel(p,prof);else if(id==='goals')goalsPanel(p,prof);else if(id==='shop'){title(p,'Осколки судьбы');const e=economy();text(p,'Доступно: '+e.avail+' · Всего заработано: '+e.earned+' · Потрачено: '+e.spent);if(!compact)text(p,'Расходуются только на игровые улучшения. Отдых и удовольствия не требуют разрешения.');}end(p);
  }
  function updateFood(summary){todayFood={items:summary?.items?.length??0,complete:!!summary?.complete};}
@@ -309,7 +346,7 @@
    if(bodyView==='main'){
      const hero=make('section',null,node);hero.className='na-mass-summary';
      make('span','Последний замер',hero);make('strong',w.current===null?'Нет замера':kg(w.current),hero);if(w.day)make('small',w.day.split('-').reverse().join('.'),hero);
-     if(w.change!==null)make('span','От старта: '+signed(w.change),hero);
+     if(w.change!==null)make('span','От старта: '+signed(w.change),hero);if(w.samples>=2)make('small','Среднее за 7 дней: '+kg(w.mean)+' · '+w.samples+' зам.',hero);
      if(w.target!==null)make('span','Цель: '+kg(w.target),hero);
      const edit=compactSection(node,weightEdit?'Исправить измерение':'Новый замер');
      const value=field(edit,'Вес, кг',weightEdit?.kg??'','number');value.step='0.1';value.inputMode='decimal';value.placeholder='кг';
@@ -347,7 +384,7 @@
  function renderBody(foodSummary,force=false){if(foodSummary)bodyFoodSummary=foodSummary;updateFood(bodyFoodSummary);const p=state(),target=document.getElementById('diet');if(!p||!target)return;let node=target.querySelector('.na-body');
    if(!node){const appearance=target.querySelector('#body-goal')?.closest('details');for(const child of [...target.children]){child.classList.add('na-legacy');child.inert=true;}node=make('div',null,target);node.className='na-panel na-body';if(appearance){target.append(appearance);appearance.querySelector('summary').textContent='Внешность героя · отдельно от реального прогресса';}}
    if(!force&&node.contains(document.activeElement)&&document.activeElement.matches('input,textarea,select'))return;
-   const rs=weightRecords(p),w=VkachAwakeningProgress.weights(p,date(),rs),sig=JSON.stringify([rs,w,p.calorieBands,p.startWeight,p.targetWeight,bodyFoodSummary?.kcal,weightRange,weightLimit,weightEdit?.path,bodyView]);
+   const rs=weightRecords(p),w=VkachAwakeningProgress.weights(compact&&p.startWeight==null&&rs.length?{...p,startWeight:rs[0].kg}:p,date(),rs),sig=JSON.stringify([rs,w,p.calorieBands,p.startWeight,p.targetWeight,bodyFoodSummary?.kcal,weightRange,weightLimit,weightEdit?.path,bodyView]);
    if(!force&&node.dataset.signature===sig)return;node.dataset.signature=sig;node.replaceChildren();if(compact){const appearance=target.querySelector('#body-goal')?.closest('details');if(appearance){appearance.hidden=bodyView!=='settings';if(appearance.hidden)appearance.open=false;}compactBody(node,p,rs,w);return;}title(node,'Динамика тела');weightOverview(node,w);
    const ranges=row(node);for(const n of [30,90,0])button(ranges,n?n+' дней':'Вся история',()=>{weightRange=n;renderBody(bodyFoodSummary,true);},weightRange===n);drawWeightChart(node,w,weightRange);
    const edit=group(node,'weight-edit',weightEdit?'Исправить измерение':'Записать измерение'),d=field(edit,'Дата измерения',weightEdit?.date||date(),'date');d.min=p.startDay;d.max=date();
