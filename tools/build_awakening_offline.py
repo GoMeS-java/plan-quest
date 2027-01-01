@@ -24,7 +24,8 @@ if release:
  s=re.sub(r'window.APP_VERSION="[^"]+"', 'window.APP_VERSION="'+os.environ.get('VKACH_VERSION_NAME','2.0.0')+'"',s,count=1)
  s=s.replace('Вкач · Новое Пробуждение — проверка','Заклятие Кошмара').replace('ПРОВЕРОЧНАЯ СБОРКА · Не вводи личные данные','НОВОЕ ПРОБУЖДЕНИЕ')
  # Before the agreed start, do not initialize or write a profile.
- gate='<script>if(new Date(2027,0,2)>new Date()){document.open();document.write("<!doctype html><meta charset=utf-8><meta name=viewport content=width=device-width,initial-scale=1><title>Новое Пробуждение</title><body style=\"background:#17121f;color:#e5d1b3;font:18px Georgia;padding:32px\"><h1>Новое Пробуждение</h1><p>История начнётся 2 января 2027 года.</p><button onclick=location.reload()>Обновить</button></body>");document.close();throw Error("До начала истории");}</script>'
+ gate_html='<!doctype html><meta charset=utf-8><meta name=viewport content=width=device-width,initial-scale=1><title>Новое Пробуждение</title><body style="background:#17121f;color:#e5d1b3;font:18px Georgia;padding:32px"><h1>Новое Пробуждение</h1><p>История начнётся 2 января 2027 года.</p><button onclick="location.reload()">Обновить</button></body>'
+ gate='<script>if(new Date(2027,0,2)>new Date()){document.open();document.write('+json.dumps(gate_html,ensure_ascii=False)+');document.close();throw Error("До начала истории");}</script>'
  s=s.replace('<script src="config.js"></script>',gate+'<script src="config.js"></script>',1)
 page.write_text(s)
 (out/'config.js').write_text("window.PLAN_CONFIG=Object.freeze({testMode:true,awakeningLab:true,offlinePreview:true,releaseOffline:"+("true" if release else "false")+",cloudEnabled:false,clientId:'',allowedOrigin:'',productionClientId:'',fileName:'offline-only'});\n")
