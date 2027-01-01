@@ -59,8 +59,8 @@ for p in OUT.rglob('*'):
 
 page = OUT/'index.html'
 html = page.read_text()
-html, count = re.subn(r'window\.APP_VERSION\s*=\s*"[^"]+"', 'window.APP_VERSION = "2.0.0"', html, count=1)
-assert count == 1
+html, count = re.subn(r'window\.APP_VERSION\s*=\s*"[^"]+"', 'window.APP_VERSION = "2.0.0"', html)
+assert count >= 1
 # Staging uses real release UI but explicitly prohibits real personal data.
 if not production:
     html = html.replace('НОВОЕ ПРОБУЖДЕНИЕ', 'ПРОВЕРКА ВЕБ-ВЕРСИИ · Только тестовые данные')

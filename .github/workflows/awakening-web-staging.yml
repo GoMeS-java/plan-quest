@@ -32,3 +32,8 @@ jobs:
       - run: python tools/build_awakening_web.py --local-test-origin http://127.0.0.1:18765
       - run: node tests/awakening-web-guard.mjs
       - run: node tests/awakening-web-staging.mjs
+      - run: |
+          printf '%s\n' '{"projectId":"vkach-original-270102","authDomain":"vkach-original-270102.firebaseapp.com","databaseURL":"https://vkach-original-270102-default-rtdb.europe-west1.firebasedatabase.app","appId":"fixture-app","apiKey":"fixture-key"}' > /tmp/awakening-fixture.json
+          python tools/build_awakening_web.py --original-config /tmp/awakening-fixture.json
+          node tests/awakening-original-guard.mjs
+          node tests/awakening-original-browser.mjs

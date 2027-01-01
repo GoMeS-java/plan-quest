@@ -15,6 +15,7 @@ for(const [url,frame] of [['https://gomes-java.github.io',false],[origin,true],[
 }
 const correct=run(origin);assert.equal(correct.writes.length,1);assert(correct.window.AwakeningFiles);
 assert(correct.writes[0].includes('window.APP_VERSION = "2.0.0"'));
+assert([...correct.writes[0].matchAll(/window\.APP_VERSION\s*=\s*"([^"]+)"/g)].every(x=>x[1]==='2.0.0'));
 assert(correct.writes[0].includes('plan.awakening-web-staging.'));
 assert(read('localdb.js').includes("var PREFIX = 'plan.awakening-web-staging.'"));
 assert(read('config.js').includes("cloudEnabled:false,clientId:''"));

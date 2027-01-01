@@ -288,7 +288,7 @@
           ...history.slice().reverse().map(key=>node('p',dateLabel(key) + ' · ' +
             (item.history[key] === true ? 'Выполнено' : item.history[key] === false ? 'Без отметки' : 'Недоступно'))));
         const heading = node('div',null,'room-ritual-heading');
-        heading.append(node('strong',item.label),...(root.PLAN_CONFIG?.offlinePreview?[]:[node('p','Серия: ' + item.streak + ' дн.','hint')]));
+        heading.append(node('strong',item.label),...((root.PLAN_CONFIG?.offlinePreview||root.PLAN_CONFIG?.awakeningLab)?[]:[node('p','Серия: ' + item.streak + ' дн.','hint')]));
         const view = node('section',null,'room-work-card room-ritual-card');
         view.append(heading,done,detail);
         body.append(view);
