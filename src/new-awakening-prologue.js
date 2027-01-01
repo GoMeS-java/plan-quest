@@ -33,7 +33,7 @@
   }
   node('i','ap-impact',stage);const prop=node('div','ap-moment-prop',stage),roomArt=node('div','ap-room-art',stage);
   const dust=node('div','ap-dust',stage);for(let i=0;i<10;i++){const mote=node('i','ap-mote',dust);mote.style.setProperty('--dx',((i*37)%85-42)+'px');mote.style.setProperty('--dy',(-10-(i*17)%65)+'px');}node('div','ap-shot-light',stage);
-  const caption=node('div','ap-caption',wrap),speaker=node('strong','',caption),line=node('p','',caption);caption.setAttribute('aria-live','polite');
+  const caption=node('div','ap-caption',wrap),speaker=node('strong','',caption),line=node('p','',caption);caption.setAttribute('aria-live','polite');const rewardBox=node('div','ap-reward',caption);rewardBox.hidden=true;
   const progress=node('progress','ap-progress',wrap);progress.max=sequence.reduce((n,s)=>n+s.duration,0);progress.setAttribute('aria-label','Ход сцены');
   const controls=node('div','ap-controls',wrap);
   function button(label,fn){const b=node('button','',controls,label);b.type='button';b.onclick=fn;return b;}
@@ -59,7 +59,7 @@
     if(s.id==='moment-tree'||s.id==='moment-tree-lit'){const tree=root.__awakeningMomentTree?.();if(tree)roomArt.append(tree);}
     if(s.item){const item=root.__awakeningMomentItem?.(s);if(item){prop.dataset.item=s.item;prop.append(item);}}
    }
-   stage.dataset.paused=String(paused);stage.dataset.motion=motion.matches?'reduced':'full';counter.textContent=(index+1)+' / '+sequence.length;speaker.textContent=s.speaker;line.textContent=s.line;play.textContent=paused?'Продолжить':'Пауза';next.textContent=index===sequence.length-1?(options.finishLabel||'Войти в Цитадель'):'Далее';progress.value=sequence.slice(0,index).reduce((n,s)=>n+s.duration,0)+elapsed;paintMotion();}
+   stage.dataset.paused=String(paused);stage.dataset.motion=motion.matches?'reduced':'full';counter.textContent=(index+1)+' / '+sequence.length;speaker.textContent=s.speaker;line.textContent=s.line;if(rewardBox.dataset.shot!==String(index)){rewardBox.dataset.shot=String(index);rewardBox.replaceChildren();const rewards=Array.isArray(s.rewards)?s.rewards:[];rewardBox.hidden=!rewards.length;if(rewards.length){node('strong','',rewardBox,'Получено');for(const reward of rewards)node('div','ap-reward-line',rewardBox,reward);}}play.textContent=paused?'Продолжить':'Пауза';next.textContent=index===sequence.length-1?(options.finishLabel||'Войти в Цитадель'):'Далее';progress.value=sequence.slice(0,index).reduce((n,s)=>n+s.duration,0)+elapsed;paintMotion();}
   function advance(){if(index===sequence.length-1){finish();return;}index++;elapsed=0;last=null;audio.enter(sequence[index]);update();}
   function frame(t){if(ended)return;if(!paused&&!document.hidden&&last!==null){elapsed+=Math.min(100,t-last);if(elapsed>=sequence[index].duration)advance();else{progress.value=sequence.slice(0,index).reduce((n,s)=>n+s.duration,0)+elapsed;paintMotion();}}last=t;if(!ended)raf=requestAnimationFrame(frame);}
   function visibility(){last=null;stage.dataset.paused=String(paused||document.hidden);soundState();}

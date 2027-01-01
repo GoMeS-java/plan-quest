@@ -9,9 +9,10 @@
  const validKey=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,160}$/.test(x);
  const dayKey=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x);
  const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+ const rewards=xs=>Array.isArray(xs)?xs.filter(x=>typeof x==='string'&&x.trim()).map(x=>x.slice(0,160)).slice(0,12):[];
  const micro={ritual:['rest','care','Ты позаботился о себе.'],steps:['gatehouse','walk','Ещё один след на дороге.'],meditation:['cloister','quiet','Мгновение тишины.'],journal:['study','write','Одна страница сохранена.'],read:['archive','write','Ещё одна страница пути.'],home:['forge','train','Посильное движение.'],gym:['forge','train','Посильное движение.'],weekly:['study','write','Недельная запись сохранена.'],food:['refectory','care','Трапезная сохранила запись.'],weight:['rest','quiet','Наблюдение сохранено.'],finance:['vault','write','Запись сохранена.']};
  const microTitles={steps:'След странника',meditation:'Тишина разума',journal:'Дневник Спящего',read:'Путь Знаний',home:'Домашняя тренировка',gym:'Тренировка в зале',weekly:'Недельное дело',food:'Трапезная',weight:'Запись наблюдения',finance:'Запись в Казне'};
- function collect({p,today,rank=1,world={},buys=[],ward={},collection={},tree={},realm=[],legends=[],fate=[],logs={},labels={}}){
+ function collect({p,today,rank=1,world={},buys=[],ward={},collection={},tree={},realm=[],legends=[],fate=[],logs={},labels={},sealRewards={}}){
   if(!p||!dayKey(p.startDay)||!dayKey(today))return [];
   const out=[],within=d=>dayKey(d)&&d>=p.startDay&&d<=today;
   const add=(id,kind,day,title,room,extra={})=>{if(within(day))out.push({id,kind,day,title,room,...extra});};
@@ -29,7 +30,7 @@
   for(const [d,tasks] of Object.entries(p.weeks||{}))for(const [key,done] of Object.entries(tasks||{}))if(done&&validKey(key))action('weekly',d<p.startDay?p.startDay:d,key);
   for(const kind of ['food','weight','finance'])for(const d of new Set(logs[kind]||[]))action(kind,d);
   for(const c of root.VkachAwakeningProgress?.story(p,today)||[])if(c.day)add('chapter:'+c.id,'chapter',c.day,c.title,c.room,{line:c.line,reply:c.reply});
-  for(const [key,d] of Object.entries(p.seals||{}))if(own(sealNames,key))add('seal:'+key,'seal',d,sealNames[key],'throne');
+  for(const [key,d] of Object.entries(p.seals||{}))if(own(sealNames,key))add('seal:'+key,'seal',d,sealNames[key],'throne',{rewards:rewards(sealRewards[key]||['+1 осколок судьбы'])});
   for(const [key,d] of Object.entries(p.phases||{}))if(d&&['reading','gym'].includes(key))add('phase:'+key,'phase',d,key==='reading'?'Путь Знаний':'Пробуждение Силы',key==='reading'?'archive':'forge');
   for(const e of p.history||[])if(e.kind==='goal'&&validKey(e.key))add('goal:'+e.key,'goal',e.day,'Дальний рубеж','throne');
   // Rank and room availability are the existing world rules, never new unlock criteria.
@@ -41,11 +42,11 @@
   for(const b of bought)if(b.level===2||bought.some(a=>a.room===b.room&&a.level===2))add('upgrade:'+b.room+':'+b.level,'upgrade',b.date,roomNames[b.room]+' · улучшение '+(b.level-1),b.room,{level:b.level});
   if(ward.epoch===p.epoch){
    for(const [level,d] of Object.entries(ward.stages||{}))if(/^[2-5]$/.test(level))add('wardrobe:'+level,'wardrobe',d,'Ступень гардероба '+level,'rest',{level:Number(level)});
-   for(const [key,d] of Object.entries(ward.items||{}))if(validKey(key))add('garment:'+key,'garment',d,labels[key]?'Дар · '+labels[key]:'Дар Заклятия','rest',{item:key});
+   for(const [key,d] of Object.entries(ward.items||{}))if(validKey(key))add('garment:'+key,'garment',d,labels[key]?'Дар · '+labels[key]:'Дар Заклятия','rest',{item:key,rewards:labels[key]?['Одежда «'+labels[key]+'»']:[]});
   }
-  if(collection.epoch===p.epoch)for(const kind of ['cosmetics','decor'])for(const [key,d] of Object.entries(collection[kind]||{}))if(validKey(key))add(kind+':'+key,'collection',d,labels[key]||(kind==='decor'?'Дар Убежища':'Новое оформление'),'rest',{item:key,collectionKind:kind});
+  if(collection.epoch===p.epoch)for(const kind of ['cosmetics','decor'])for(const [key,d] of Object.entries(collection[kind]||{}))if(validKey(key))add(kind+':'+key,'collection',d,labels[key]||(kind==='decor'?'Дар Убежища':'Новое оформление'),'rest',{item:key,collectionKind:kind,rewards:labels[key]?[(kind==='decor'?'Предмет':'Оформление')+' «'+labels[key]+'»']:[]});
   for(const [key,d] of Object.entries(tree||{})){const branch=key.split('-')[0];if(own(branches,branch)&&/^(body|will|mind|path|citadel|capital)(-hidden)?-[1-3]$/.test(key)&&within(d))add('tree:'+key,'tree',d,'Древо Судьбы · '+branches[branch],'throne',{branch});}
-  for(const [kind,rows] of [['realm',realm],['legend',legends],['fate',fate]])for(const e of rows)if(validKey(e.id))add(kind+':'+e.id,kind,e.day,typeof e.title==='string'?e.title.slice(0,100):'Открытие Заклятия',own(roomNames,e.room)?e.room:'throne');
+  for(const [kind,rows] of [['realm',realm],['legend',legends],['fate',fate]])for(const e of rows)if(validKey(e.id))add(kind+':'+e.id,kind,e.day,typeof e.title==='string'?e.title.slice(0,100):'Открытие Заклятия',own(roomNames,e.room)?e.room:'throne',{rewards:rewards(e.rewards)});
   return [...new Map(out.map(e=>[e.id,e])).values()].sort((a,b)=>a.day.localeCompare(b.day)||a.id.localeCompare(b.id));
  }
  const PRIORITY={chapter:-1,phase:0,rank:1,upgrade:2,room:3,floor:4,wardrobe:5,tree:6,seal:7,goal:8,realm:9,legend:10,fate:11,garment:12,collection:13,micro:14};
@@ -56,7 +57,7 @@
   return {ledger:{version:1,epoch,seen},added:added.sort((a,b)=>(PRIORITY[a.kind]??99)-(PRIORITY[b.kind]??99)||a.id.localeCompare(b.id))};
  }
  function scenes(e){
-  const make=(id,duration,line,room=e.room,extra={})=>({id,duration,speaker:e.title,line,room,...extra});
+  const make=(id,duration,line,room=e.room,extra={})=>({id,duration,speaker:e.title,line,room,...extra,...(e.rewards?.length?{rewards:rewards(e.rewards)}:{})});
   if(e.kind==='chapter')return [make('mirror',6500,e.line,null),make(['chapter:self-trust','chapter:new-horizon'].includes(e.id)?'moment-reconcile':'moment-rank',6500,e.reply,null),make('moment-restored',7000,'Твоя история продолжается в реальных делах.')];
   if(e.kind==='micro')return [make('moment-'+e.pose,3000,e.line)];
   if(e.kind==='upgrade')return [make('moment-build',5000,'Спящий возвращает комнате прежнюю жизнь.',e.room,{level:e.level-1}),make('moment-restored',5000,'Камень хранит результат твоих усилий.',e.room,{level:e.level})];

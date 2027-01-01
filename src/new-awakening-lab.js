@@ -496,12 +496,14 @@
  function momentSnapshot(){
    const p=state();if(!p)return null;
    const today=date(),docs=PlanSync._docs(),atDay=ts=>Number.isFinite(ts)&&ts>0?A.localDay(new Date(ts)):null;
-   const realm=window.VkachRealm?.owned(docs['cfg/realm-achievements']?.d).map(x=>({id:x.id,title:x.name,day:atDay(x.at)}))||[];
-   const legends=window.VkachLegends?.earned(docs['cfg/legends']?.d).map(x=>({id:x.id,title:x.name,day:atDay(x.at),room:x.room}))||[];
-   const fate=(window.VkachFate?.discovered(docs['cfg/fate']?.d)||[]).flatMap(x=>x.revealed.map(n=>({id:x.id+'-'+n,title:x.complete&&n===3?x.name:'Осколок тайны',room:x.complete?x.room:'rest',day:atDay(docs['cfg/fate']?.d?.entries?.[x.id]?.pieces?.[n]?.at)})));
+   const label=id=>window.__awakeningMomentLabel?.(id)||'';
+   const sealRewards=Object.fromEntries(Object.keys(p.seals||{}).map(id=>{const r=Collection.rewards(visualLedger(),id);return [id,['+1 осколок судьбы',...r.cosmetics.map(label).filter(Boolean).map(n=>'Оформление «'+n+'»'),...r.decor.map(label).filter(Boolean).map(n=>'Предмет «'+n+'»')]];}));
+   const realm=window.VkachRealm?.owned(docs['cfg/realm-achievements']?.d).map(x=>({id:x.id,title:x.name,day:atDay(x.at),rewards:[...(x.title?['Титул «'+x.title+'»']:[]),...(x.cos||[]).map(label).filter(Boolean).map(n=>'Оформление «'+n+'»'),...(x.clothes&&label(x.clothes)?['Одежда «'+label(x.clothes)+'»']:[])]}))||[];
+   const legends=window.VkachLegends?.earned(docs['cfg/legends']?.d).map(x=>({id:x.id,title:x.name,day:atDay(x.at),room:x.room,rewards:['Образ «'+x.name+'»']}))||[];
+   const fate=(window.VkachFate?.discovered(docs['cfg/fate']?.d)||[]).flatMap(x=>x.revealed.map(n=>({id:x.id+'-'+n,title:x.complete&&n===3?x.name:'Осколок тайны',room:x.complete?x.room:'rest',rewards:['Фрагмент '+(n+1)+' из 4'],day:atDay(docs['cfg/fate']?.d?.entries?.[x.id]?.pieces?.[n]?.at)})));
    const tree=Object.fromEntries(Object.entries(docs[VkachAscension.path]?.d?.nodes||{}).map(([k,ts])=>[k,atDay(ts)]));
    const ward=clothingLedger(),collection=visualLedger(),labels=Object.fromEntries([...Object.keys(ward.items),...Object.keys(collection.cosmetics),...Object.keys(collection.decor)].map(id=>[id,window.__awakeningMomentLabel?.(id)||'']));
-   return {p,today,rank:economy().L,world:window.CitadelWorld,buys:purchases(),ward,collection,tree,realm,legends,fate,labels,logs:{food:records('food-meals').filter(x=>!x.deleted).map(x=>x.date),weight:records('weights').map(x=>x.date),finance:records('tx').filter(x=>x.counted===true).map(x=>x.date)}};
+   return {p,today,rank:economy().L,world:window.CitadelWorld,buys:purchases(),ward,collection,tree,realm,legends,fate,labels,sealRewards,logs:{food:records('food-meals').filter(x=>!x.deleted).map(x=>x.date),weight:records('weights').map(x=>x.date),finance:records('tx').filter(x=>x.counted===true).map(x=>x.date)}};
  }
  window.VkachAwakeningMomentsLab?.start(momentSnapshot,e=>window.__awakeningMomentSprite?.(e));
  window.VkachAwakeningLab=Object.freeze({enterCompactSection,openPrologue,ambientState,ambientRoom,ambientResident,ambientRoute,openAmbientRoute,renderAtmosphere,ambientHistoryActivity,visualLedger,visualCosmetics,visualShelter,reconcileCollections,equipVisual,collectionCategory,renderVisualProgress,clothingLedger,clothingStage,clothingItems,clothingOutfit,equipClothing,reconcileClothing,renderClothing,renderClothingGift,rarityName,worldFacts,fateEvidence,openForge,searchRows,PATH,ensure,state,event,render,renderBody,updateFood,economy,tree,renderFinance,chronicle,chronicleText,achievementRows,treeRows,reconcileTree,roomRituals,toggleRoomRitual,roomTasks,roomSavings,roomValue,resetRehearsal});

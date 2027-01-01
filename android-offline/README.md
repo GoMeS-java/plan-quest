@@ -28,3 +28,16 @@ projection. Actual steps and weight still require manual measurement. No
 automatic calorie restriction, medical inference, new phase activation or
 cloud integration. The developer's local test profile contains no private
 weight target. Manual controls remain available; the guided plan is optional.
+
+## Permanent offline release
+Set `VKACH_RELEASE=1 VKACH_VERSION_CODE=20000 VKACH_VERSION_NAME=2.0.0` for the
+first permanent Android release. The application ID is
+`ru.gomes.vkach.awakening.release`; retain it, the native origin and the storage
+namespace for subsequent builds. Increase versionCode for each update. The
+workflow emits an aligned **unsigned** APK and SDK signing utility; sign
+outside GitHub with the owner's durable private key. Never commit/upload the
+key or password to the repository or workflow. Verify the signing certificate
+matches the initial release on future updates. The permanent release starts
+on January 2, 2027, and does not import preview/other edition records.
+Cloud synchronization and local backup import remain disabled until a
+safe restore workflow is implemented; export remains private and available.

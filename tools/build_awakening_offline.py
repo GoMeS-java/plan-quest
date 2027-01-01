@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Android offline PREVIEW asset bundle, independent from both deployed apps."""
 from pathlib import Path
-import shutil, subprocess, sys, re, json
+import shutil, subprocess, sys, re, json, os
+release=os.environ.get("VKACH_RELEASE")=="1"
 root=Path(__file__).resolve().parents[1]; out=root/'awakening-offline-preview'; lab=root/'awakening-lab'
 subprocess.run([sys.executable,'tools/build_awakening_lab.py'],cwd=root,check=True)
 if out.exists(): shutil.rmtree(out)
@@ -19,8 +20,14 @@ s=s.replace('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?fami
 old='if(!["localhost","127.0.0.1"].includes(location.hostname))';assert s.count(old)==1
 s=s.replace(old,'if(location.origin!=="https://'+host+'"||!window.AwakeningFiles)')
 s=s.replace('Local test only','Только отдельное Android-приложение').replace('Вкач · ТЕСТ','Вкач · Новое Пробуждение — проверка').replace('ЛАБОРАТОРИЯ НОВОГО ПРОБУЖДЕНИЯ · Только синтетика','ПРОВЕРОЧНАЯ СБОРКА · Не вводи личные данные')
+if release:
+ s=re.sub(r'window.APP_VERSION="[^"]+"', 'window.APP_VERSION="'+os.environ.get('VKACH_VERSION_NAME','2.0.0')+'"',s,count=1)
+ s=s.replace('Вкач · Новое Пробуждение — проверка','Заклятие Кошмара').replace('ПРОВЕРОЧНАЯ СБОРКА · Не вводи личные данные','НОВОЕ ПРОБУЖДЕНИЕ')
+ # Before the agreed start, do not initialize or write a profile.
+ gate='<script>if(new Date(2027,0,2)>new Date()){document.open();document.write("<!doctype html><meta charset=utf-8><meta name=viewport content=width=device-width,initial-scale=1><title>Новое Пробуждение</title><body style=\"background:#17121f;color:#e5d1b3;font:18px Georgia;padding:32px\"><h1>Новое Пробуждение</h1><p>История начнётся 2 января 2027 года.</p><button onclick=location.reload()>Обновить</button></body>");document.close();throw Error("До начала истории");}</script>'
+ s=s.replace('<script src="config.js"></script>',gate+'<script src="config.js"></script>',1)
 page.write_text(s)
-(out/'config.js').write_text("window.PLAN_CONFIG=Object.freeze({testMode:true,awakeningLab:true,offlinePreview:true,cloudEnabled:false,clientId:'',allowedOrigin:'',productionClientId:'',fileName:'offline-only'});\n")
+(out/'config.js').write_text("window.PLAN_CONFIG=Object.freeze({testMode:true,awakeningLab:true,offlinePreview:true,releaseOffline:"+("true" if release else "false")+",cloudEnabled:false,clientId:'',allowedOrigin:'',productionClientId:'',fileName:'offline-only'});\n")
 for p in out.glob('*.js'):
  s=p.read_text();s=s.replace("!['localhost','127.0.0.1'].includes(location.hostname)",f"(location.origin!=='https://{host}'||!window.AwakeningFiles)")
  s=s.replace('plan.awakening-lab.','plan.awakening-offline-preview.');p.write_text(s)
@@ -38,8 +45,11 @@ s=s.replace("epoch:'lab-'+crypto.randomUUID(),startDay:d,gymEarliest:A.localDay(
 s=s.replace("Тестовый профиль ещё не готов","Локальный профиль ещё не готов")
 a=s.index("button(p,'Экспорт записей',()=>{const blob=");b=s.index('});',a)+3
 s=s[:a]+"button(p,'Экспорт записей',()=>{if(!window.AwakeningFiles.save('journal-awakening-'+date()+'.json',JSON.stringify(A.journalList(profile),null,2)))throw Error('Не удалось подготовить файл');});"+s[b:]
+if release:
+ s=s.replace("epoch:'offline-preview-'+crypto.randomUUID(),startDay:d,gymEarliest:'2027-02-01'<d?d:'2027-02-01'","epoch:'offline-release-'+crypto.randomUUID(),startDay:'2027-01-02',gymEarliest:'2027-02-01'")
+ s=s.replace('Только вымышленные записи. Импорт и облако отключены.','Данные хранятся на устройстве. Сохрани копию перед обновлением.')
 p.write_text(s)
-manifest=json.loads((out/'manifest.json').read_text());manifest.update(name='Вкач · Проверка',short_name='Вкач Проверка',id='./offline-preview');(out/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False))
+manifest=json.loads((out/'manifest.json').read_text());manifest.update(name='Заклятие Кошмара' if release else 'Вкач · Проверка',short_name='Вкач' if release else 'Вкач Проверка',id='./offline-release' if release else './offline-preview');(out/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False))
 
 # Independent full-screen notebook; keep the original directed in-engine scenes.
 for file in ['journal.js','intro.js','compact.css','compact-layout.js','adaptive.js']:

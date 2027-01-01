@@ -11,8 +11,9 @@ try{
  const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block',timezoneId:'Europe/Moscow'});
  const outside=[];await ctx.route('**/*',async r=>{const url=new URL(r.request().url());if(url.origin!==origin){outside.push(url.origin);return r.abort();}try{const p=resolve(dir,'.'+(url.pathname==='/'?'/index.html':url.pathname));if(!p.startsWith(dir+sep))throw Error();return r.fulfill({body:await readFile(p),contentType:mime[extname(p)]||'application/octet-stream'});}catch{return r.fulfill({status:404,body:''});}});
  await ctx.addInitScript(()=>{window.qaFiles=[];window.AwakeningFiles={save:(name,content)=>{qaFiles.push({name,content});return true;}};localStorage.setItem('plan.awakening-offline-preview.awakening.v1',JSON.stringify({version:1,step:0,status:'skipped'}));localStorage.setItem('plan.awakening-offline-preview.moments-mode.v1','off');if(!localStorage.getItem('qa-init')){localStorage.setItem('plan.store.v1','unrelated-original');localStorage.setItem('vkach.personal.store.v1','unrelated-personal');localStorage.setItem('qa-init','1');}});
+ await ctx.addInitScript(()=>{const Native=Date,offset=Math.max(0,+new Native(2027,0,2,12)-Native.now());if(offset){window.Date=class extends Native{constructor(...a){super(...(a.length?a:[Native.now()+offset]));}static now(){return Native.now()+offset;}};}});
  const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(String(e)));await p.goto(origin+'/');await p.waitForFunction(()=>window.VkachAwakeningLab?.state()&&window.__citadelShell);assert(!await p.evaluate(()=>Boolean(window.VkachAwakeningSyncLab||window.VkachAwakeningStartLab)));
- assert.equal(await p.evaluate(()=>VkachAwakeningLab.state().stepGoal),6000);
+ assert.equal(await p.evaluate(()=>VkachAwakeningLab.state().stepGoal),6000);if(await p.evaluate(()=>PLAN_CONFIG.releaseOffline))assert.equal(await p.evaluate(()=>VkachAwakeningLab.state().startDay),'2027-01-02');
  const scene=p.locator('#awakening-prologue');await scene.waitFor({state:'visible'});
  assert.equal(await scene.locator('video').count(),0);
  // Opening cinematic uses the current hero and an exact pixel-identical double.
@@ -44,6 +45,15 @@ try{
  await mkdir('test-results',{recursive:true});await p.screenshot({path:'test-results/offline-canonical-clock.png'});
  await scene.getByRole('button',{name:'Далее',exact:true}).click();
  assert.equal(await item.evaluate(n=>n.style.backgroundImage),actual);
+ await scene.getByRole('button',{name:'Пропустить',exact:true}).click();
+ // Exact earned-mark title and reward from the same real catalog used by achievement cards.
+ await p.evaluate(()=>PlanDB.runTransaction(tx=>{const old=tx.get('cfg/realm-achievements')||{};tx.set('cfg/realm-achievements',{...old,unlocked:{...old.unlocked,'ascent-aspect':{version:1,at:Date.now(),presented:true}}});}));
+ await p.waitForFunction(()=>VkachAwakeningMomentsLab.list().some(e=>e.id==='realm:ascent-aspect'));
+ await p.evaluate(()=>VkachAwakeningMomentsLab.replay('realm:ascent-aspect'));
+ await scene.getByText('Титул «ПРОБУДИВШИЙ СИЛУ»',{exact:true}).waitFor();assert.equal(await scene.locator('.ap-reward').isVisible(),true);
+ await scene.getByRole('button',{name:'Далее',exact:true}).click();
+ await scene.getByText('Титул «ПРОБУДИВШИЙ СИЛУ»',{exact:true}).waitFor();
+ await p.screenshot({path:'test-results/offline-earned-title.png'});
  await scene.getByRole('button',{name:'Пропустить',exact:true}).click();
  // The tree is the live game SVG, not an obsolete exported image.
  await p.evaluate(()=>VkachAwakeningPrologue.open(__awakeningPrologueSprite(),{title:'Древо',scenes:VkachAwakeningMoments.scenes({kind:'tree',room:'throne',branch:'body',title:'Древо'})}));

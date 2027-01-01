@@ -39,6 +39,10 @@ jobs:
         with:
           node-version: '22'
       - run: bash android-offline/build-preview.sh
+        env:
+          VKACH_RELEASE: "1"
+          VKACH_VERSION_CODE: "20000"
+          VKACH_VERSION_NAME: "2.0.0"
       - run: node tests/awakening-offline-preview.mjs
       - run: node tests/awakening-adaptive-offline.mjs
       - run: npm ci

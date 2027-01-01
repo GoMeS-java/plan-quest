@@ -135,7 +135,7 @@ patch('  function paintSprite(canvas, arr) {', """  window.__awakeningPrologueSp
     });
     return copy;
   };
-  window.__awakeningMomentLabel=function(id){return VkachAwakeningWardrobe.byId(id)?.name||COS[id]?.n||ROOM_ITEMS[id]?.n||'';};
+  window.__awakeningMomentLabel=function(id){return VkachAwakeningWardrobe.byId(id)?.name||COS[id]?.n||ROOM_ITEMS[id]?.n||allItems().find(x=>x.id===id)?.name||'';};
   window.__awakeningMomentSprite=function(event){
     var prior=bodyShapeNow,priorGrid=g;
     try{bodyShapeNow=bodyShape();var items=allItems(),ids=outfitIds(),gift=event?.kind==='garment'?itemById(items,event.item):event?.kind==='wardrobe'?items.find(x=>x.tier===event.level&&x.slot==='outer')||items.find(x=>x.tier===event.level&&x.slot==='top'):null;
