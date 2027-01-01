@@ -21,3 +21,6 @@ android-offline/out/
 *.jks
 
 awakening-web-staging/
+
+awakening-web-original/
+.private-awakening/

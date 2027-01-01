@@ -16,8 +16,21 @@ parser = argparse.ArgumentParser(description=__doc__)
 modes = parser.add_mutually_exclusive_group(required=True)
 modes.add_argument('--local-test-origin', help='Exact HTTP loopback origin, including port')
 modes.add_argument('--topology', type=Path, help='Private topology JSON; distinct HTTPS root origin')
+modes.add_argument('--original-config', type=Path, help='SDK config retrieved from the new dedicated original project only')
 args = parser.parse_args()
-if args.local_test_origin:
+production = args.original_config is not None
+if production:
+    cfg = json.loads(args.original_config.read_text())
+    project = 'vkach-original-270102'
+    if (cfg.get('projectId') != project or cfg.get('authDomain') != project+'.firebaseapp.com'
+        or cfg.get('databaseURL','').rstrip('/') != 'https://'+project+'-default-rtdb.europe-west1.firebasedatabase.app'
+        or not all(isinstance(cfg.get(k),str) and cfg[k] for k in ('appId','apiKey'))):
+        parser.error('Dedicated original Firebase configuration required')
+    origin = 'https://'+cfg['authDomain']
+    OUT = ROOT/'awakening-web-original'
+    PREFIX = 'plan.awakening-original-v2.'
+
+elif args.local_test_origin:
     origin = args.local_test_origin
     u = urlsplit(origin)
     if not (u.scheme == 'http' and u.hostname == '127.0.0.1' and u.port and
@@ -49,7 +62,54 @@ html = page.read_text()
 html, count = re.subn(r'window\.APP_VERSION\s*=\s*"[^"]+"', 'window.APP_VERSION = "2.0.0"', html, count=1)
 assert count == 1
 # Staging uses real release UI but explicitly prohibits real personal data.
-html = html.replace('НОВОЕ ПРОБУЖДЕНИЕ', 'ПРОВЕРКА ВЕБ-ВЕРСИИ · Только тестовые данные')
+if not production:
+    html = html.replace('НОВОЕ ПРОБУЖДЕНИЕ', 'ПРОВЕРКА ВЕБ-ВЕРСИИ · Только тестовые данные')
+else:
+    # Preserve the compact release UI while enabling only the separate Firebase
+    # adapter. The old Google Drive transport remains disabled.
+    html = html.replace('<script src="localdb.js"></script>', '<script src="cloud-sync.js"></script><script src="cloud-firebase.js"></script><script src="localdb.js"></script>')
+    for name in ('cloud-sync.js','cloud-firebase.js'):
+        shutil.copy(ROOT/'src'/name, OUT/name)
+    cloud = OUT/'cloud-firebase.js'
+    cloud.write_text(cloud.read_text().replace("'vaults/' + uid", "'originalAwakeningV2/' + uid").replace(
+        "auth.onAuthStateChanged(session,user=>{", "auth.onAuthStateChanged(session,async user=>{").replace(
+        "onUser(user ? {uid:user.uid,email:user.email || ''} : null);",
+        "if(user){ try { const setup=(await db.get(ref('ownerSetup'))).val(); if(session.currentUser?.uid!==user.uid)return; await root.VkachOriginalSetup?.(setup); } catch(_) { /* Server denies other accounts. */ } if(session.currentUser?.uid!==user.uid)return; } onUser(user ? {uid:user.uid,email:user.email || ''} : null);"))
+
+    def edit(name, old, new):
+        path=OUT/name
+        contents=path.read_text()
+        assert contents.count(old)==1,(name,old[:80],contents.count(old))
+        path.write_text(contents.replace(old,new,1))
+    # No old realm, OAuth/Drive credentials or imports. Every remote snapshot
+    # must identify the original edition and new generation.
+    config = dict(testMode=True, awakeningLab=True, offlinePreview=True,
+                  releaseOffline=True, cloudEnabled=False, clientId='', fileName='offline-only',
+                  originalCloud=True, cloud=dict(enabled=True, origin=origin, authMode='redirect',firebase=cfg))
+    (OUT/'config.js').write_text('window.PLAN_CONFIG=Object.freeze('+json.dumps(config,ensure_ascii=True)+');')
+    edit('localdb.js','var firebaseConfigured = !CFG.testMode &&', 'var firebaseConfigured = CFG.originalCloud === true &&')
+    edit('localdb.js',"appVersion: window.APP_VERSION || 'legacy', docs:", "appVersion: window.APP_VERSION || 'legacy', edition:'original-awakening-v2', generation:'2027-01-02', docs:")
+    edit('localdb.js',"if (o.format !== 'vkach-backup' ||", "if (o.edition !== 'original-awakening-v2' || o.generation !== '2027-01-02' || o.format !== 'vkach-backup' ||")
+    edit('localdb.js',"if (envelope?.v !== 2)", "if (envelope?.v !== 2 || envelope.edition !== 'original-awakening-v2' || envelope.generation !== '2027-01-02' || envelope.docs?.['cfg/new-awakening-lab']?.d?.epoch !== 'original-2027-01-02')")
+    edit('localdb.js',"if (CFG.testMode) menu.appendChild", "if (CFG.testMode && !CFG.originalCloud) menu.appendChild")
+    edit('localdb.js',"CFG.testMode ? 'vkach-test-backup' : 'vkach-backup'", "'vkach-original-backup'")
+    edit('localdb.js','window.PlanAwakeningLabDB = Object.freeze(', '''window.VkachOriginalSetup = async function(setup) {
+      if (!setup || setup.generation !== '2027-01-02') return;
+      const weight = setup.startWeight, target = setup.targetWeight;
+      if (!Number.isFinite(weight) || !Number.isFinite(target) || weight <= 0 || target <= 0) return;
+      await db.runTransaction(tx=> {
+        const path='cfg/new-awakening-lab', p=tx.get(path);
+        if (!p || p.epoch !== 'original-2027-01-02' || p.ownerSetupApplied) return;
+        tx.set(path,{...p,startWeight:p.startWeight ?? weight,targetWeight:p.targetWeight ?? target,ownerSetupApplied:true});
+      });
+    };
+    window.PlanAwakeningLabDB = Object.freeze(''')
+    edit('new-awakening-lab.js',"epoch:'offline-release-'+crypto.randomUUID(),startDay:'2027-01-02',gymEarliest:'2027-02-01',stepGoal:6000,stepCeiling:12000", "epoch:'original-2027-01-02',startDay:'2027-01-02',gymEarliest:'2027-02-01',stepGoal:6000,stepCeiling:12000")
+    edit('new-awakening-lab.js',"Данные хранятся на устройстве. Сохрани копию перед обновлением.", "Локальные данные и резервные копии. Облако доступно в меню аккаунта.")
+    # Keep the new app's private data out of all API caches and omit unused
+    # legacy files/claims. No shared hostname or path is accepted.
+    (OUT/'privacy.html').write_text('<!doctype html><meta charset="utf-8"><title>Конфиденциальность Вкача</title><p>Данные хранятся на устройстве и, после входа и включения синхронизации, в отдельном Firebase-проекте оригинального Вкача. Доступ разрешён только владельцу. Старые сохранения не импортируются автоматически. Личные данные не публикуются.</p>')
+
 # The initial document contains no app or storage code at all; the game markup
 # is injected only after the actual location origin and top-level are checked.
 q = lambda x: json.dumps(x, ensure_ascii=True)
@@ -75,7 +135,7 @@ s=s.replace('function registerSW() { return; /* Native bundled assets; no servic
 db.write_text(s)
 manifest=OUT/'manifest.json'
 m=json.loads(manifest.read_text())
-m.update(id='/vkach-awakening-web-staging',name='Вкач · Проверка веб-версии',short_name='Вкач Проверка',start_url='/',scope='/')
+m.update(id='/vkach-awakening-original-v2' if production else '/vkach-awakening-web-staging',name='Заклятие Кошмара' if production else 'Вкач · Проверка веб-версии',short_name='Вкач' if production else 'Вкач Проверка',start_url='/',scope='/')
 manifest.write_text(json.dumps(m,ensure_ascii=False))
 # Immutable local asset allowlist. No API responses, credentials or profile
 # documents can enter Cache Storage. Only this build's own caches are retired.
@@ -84,7 +144,7 @@ digest=hashlib.sha256()
 for path in files:
     digest.update(path.encode()); digest.update((OUT/path.lstrip('/')).read_bytes())
 build=digest.hexdigest()[:20]
-sw='''const ORIGIN=__ORIGIN__, PREFIX="vkach-awakening-web-staging-", BUILD=__BUILD__, CACHE=PREFIX+BUILD;
+sw='''const ORIGIN=__ORIGIN__, PREFIX=__PREFIX__, BUILD=__BUILD__, CACHE=PREFIX+BUILD;
 const ASSETS=new Set(__ASSETS__);
 self.addEventListener("install",e=>e.waitUntil((async()=>{
  if(self.location.origin!==ORIGIN || self.registration.scope!==ORIGIN+"/") throw Error("wrong origin");
@@ -108,8 +168,8 @@ self.addEventListener("fetch",e=>{
   return hit || fetch(e.request);
  })());
 });
-'''.replace('__ORIGIN__',q(origin)).replace('__BUILD__',q(build)).replace('__ASSETS__',q(files))
+'''.replace('__ORIGIN__',q(origin)).replace('__PREFIX__',q('vkach-awakening-original-v2-' if production else 'vkach-awakening-web-staging-')).replace('__BUILD__',q(build)).replace('__ASSETS__',q(files))
 (OUT/'sw.js').write_text(sw)
 # Static-only Firebase Hosting configuration is intentionally not wired to
 # any existing project. No deploy job and no database rules overwrite.
-print('Built isolated web staging assets; cloud/identity disabled; not deployed.')
+print('Built isolated original web assets; new cloud config only; not deployed.' if production else 'Built isolated web staging assets; cloud/identity disabled; not deployed.')
