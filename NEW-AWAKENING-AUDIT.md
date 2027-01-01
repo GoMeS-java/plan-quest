@@ -208,3 +208,17 @@ The existing Firebase Auth/Database **local emulator** suite passed with synthet
 
 - Initial APK CI run 52874036080 stopped before compilation: the hosted runner did not have `sdkmanager` on PATH. Added Android SDK setup before installation; this is a build-environment fix, not a passed native build.
 - Second APK CI run 52874178132 downloaded command-line tools but the setup action attempted its obsolete default `tools` package, which Google's repository no longer serves. Explicitly limited the setup action to platform 35 and build-tools 35.0.0, with component existence checks. No change to existing apps or cloud.
+
+### Isolated web staging — next cutover step
+
+The new browser build is derived directly from the released Android UI. It is not a production deployment. Build it on an isolated loopback origin:
+
+```sh
+python tools/build_awakening_web.py --local-test-origin http://127.0.0.1:18765
+node tests/awakening-web-guard.mjs
+node tests/awakening-web-staging.mjs
+```
+
+The builder refuses shared origins (including the existing GitHub Pages host) and requires the private, distinct topology metadata for a non-loopback origin. The entry page cannot boot the game at a foreign origin or inside a frame. Browser storage and the service worker cache have a separate staging namespace; the worker caches only build assets, no profile/API responses. Native file-picker calls are replaced by browser JSON downloads. The original deployment, the personal edition and their data remain unchanged.
+
+This is a stage for synthetic data only: Google sign-in and cloud sync are disabled; no real user profile should be used here. Production requires provisioning the new Firebase project and independent Google OAuth, deployed server rules, production identity and sync integration, verified original-only backup and cutover. No automatic release/deploy workflow is included. The separate staging browser test is configured for CI; local Chromium was unavailable in the current environment.

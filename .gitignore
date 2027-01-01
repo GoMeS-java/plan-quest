@@ -19,3 +19,5 @@ awakening-topology.local.json
 awakening-offline-preview/
 android-offline/out/
 *.jks
+
+awakening-web-staging/
