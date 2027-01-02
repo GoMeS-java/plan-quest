@@ -12,7 +12,7 @@ assert.equal(run('https://gomes-java.github.io').writes.length,0);
 assert.equal(run('https://vkach-original-270102.web.app').writes.length,0);
 assert.equal(run(origin,true).writes.length,0);
 const {writes}=run(origin);assert.equal(writes.length,1);
-assert([...writes[0].matchAll(/window\.APP_VERSION\s*=\s*"([^"]+)"/g)].every(x=>x[1]==='2.0.1'));
+assert([...writes[0].matchAll(/window\.APP_VERSION\s*=\s*"([^"]+)"/g)].every(x=>x[1]==='2.0.2'));
 assert(writes[0].includes('cloud-sync.js')&&writes[0].includes('cloud-firebase.js'));
 assert(!writes[0].includes('startWeight:170'));
 const cfg={window:{}};vm.runInNewContext(read('config.js'),cfg);

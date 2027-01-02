@@ -46,7 +46,7 @@ try {
  });
  const p=await ctx.newPage();p.on('pageerror',e=>console.log('pageerror:',e.message));
  await p.goto(origin+'/');await p.waitForFunction(()=>window.VkachAwakeningLab?.state()&&window.PlanSync);
- assert.equal(await p.evaluate(()=>APP_VERSION),'2.0.1');
+ assert.equal(await p.evaluate(()=>APP_VERSION),'2.0.2');
  assert.equal(await p.evaluate(()=>VkachAwakeningLab.state().startWeight),null);
  await p.evaluate(()=>{for(const id of ['setup','trophy','lvup','achup']){const el=document.getElementById(id);if(el)el.hidden=true;}PlanSync.openData();});
  const login=p.getByRole('button',{name:'Войти через Google · Firebase',exact:true});await login.waitFor();await p.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent==='Войти через Google · Firebase'&&!b.disabled));await login.click();

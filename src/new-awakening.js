@@ -232,7 +232,15 @@
     const gym=normal&&p.phases.gym&&day>=p.phases.gym&&(p.gymDays??[]).includes(weekday)&&weeklyCount(p,week(day),'gym')<2;
     if(gym)scheduled.push('gym-workout');
     else if(normal&&weeklyCount(p,week(day),'home')<2&&(p.workoutDays??[2,5]).includes(weekday))scheduled.push('home-workout');
-    return {morning:RITUALS.morning.slice(),day:recovery?[]:normal?['food-log','steps','meditation']:['food-log','meditation'],evening:[...RITUALS.evening,...(recovery?[]:['journal'])],optional:recovery?['journal']:normal?[]:['steps','reading'],scheduled,weekly:['workout-review','nutrition-review','wellbeing-review'],mode:p.mode,journalDone:journalList(p,{day}).length>0,stepsDone:r?.steps!=null&&r.stepGoal>0&&r.steps>=r.stepGoal,meditationDone:(r?.meditationSeconds??0)>=(r?.meditationTarget??p.meditationTarget??300),readingPages:Object.values(r?.reading||{}).reduce((n,x)=>n+x.pages,0),workoutDone:Object.keys(r?.workouts||{}).length>0};
+    // The exercise entry is visible every day; only the planned sessions are obligations.
+    // Saved sessions stay visible even when the weekly quota or recovery changes the schedule.
+    const workoutDone=Object.keys(r?.workouts||{}).length>0;
+    const workoutPlanned=scheduled.some(k=>k.endsWith('-workout'));
+    const workoutStatus=workoutDone?'done':p.adaptive?.session?.day===day?'active':workoutPlanned?'planned':recovery?'rest':'optional';
+    const dayItems=recovery?[]:normal?['food-log','steps','meditation']:['food-log','meditation'];
+    const optional=recovery?['journal']:normal?[]:['steps','reading'];
+    (workoutPlanned?dayItems:optional).push('workout');
+    return {morning:RITUALS.morning.slice(),day:dayItems,evening:[...RITUALS.evening,...(recovery?[]:['journal'])],optional,scheduled,workoutStatus,weekly:['workout-review','nutrition-review','wellbeing-review'],mode:p.mode,journalDone:journalList(p,{day}).length>0,stepsDone:r?.steps!=null&&r.stepGoal>0&&r.steps>=r.stepGoal,meditationDone:(r?.meditationSeconds??0)>=(r?.meditationTarget??p.meditationTarget??300),readingPages:Object.values(r?.reading||{}).reduce((n,x)=>n+x.pages,0),workoutDone};
   }
   function journalCalendar(p,month){
     if(!/^\d{4}-\d{2}$/.test(month))fail('invalid month');

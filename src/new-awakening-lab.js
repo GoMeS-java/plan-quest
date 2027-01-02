@@ -36,7 +36,7 @@
        text(card,'Как далось упражнение?');ratings(card,rating=>adaptive({type:'exercise',id:session.id,index:session.index,reps:Number(actual.value),rating}));
        button(card,'Пропустить',()=>adaptive({type:'exercise',id:session.id,index:session.index,skip:true}));text(card,'Не продолжай через боль. Можно остановиться в любой момент.');
      }else{title(p,session.done.length?'Занятие завершено':'Отдых');text(p,session.done.length?'Выполнено упражнений: '+session.done.length:'Выполненных упражнений нет.');}
-     if(session.done.length)button(p,'Сохранить занятие',()=>adaptive({type:'finish',id:session.id,now:Date.now()})).classList.add('na-primary-action');
+     if(session.done.length)button(p,'Сохранить занятие',async()=>{await adaptive({type:'finish',id:session.id,now:Date.now()});tab('today');}).classList.add('na-primary-action');
      else button(p,'Закончить без записи',()=>adaptive({type:'finish',id:session.id,discard:true}));
      return true;
    }
@@ -81,7 +81,7 @@
  function compactLinkGrid(p){const links=make('div',null,p);links.className='na-compact-links';
    button(links,'Отчёт за 7 дней',()=>tab('progress'));button(links,'Вес',()=>window.__citadelShell.openSystem('diet','Вес'));button(links,'Летопись',()=>tab('chronicle'));
    const more=make('details',null,p);more.className='na-nav-more';make('summary','Другие разделы',more);const sub=make('div',null,more);sub.className='na-compact-links na-compact-more';
-   for(const [id,label] of [['balance','Равновесие'],['meditation','Медитация'],['books','Книги'],['workouts','Тренировки'],['seals','Печати']])button(sub,label,()=>tab(id));
+   for(const [id,label] of [['balance','Равновесие'],['meditation','Медитация'],['books','Книги'],['seals','Печати']])button(sub,label,()=>tab(id));
    button(sub,'Задания недели',()=>window.__citadelShell.openSystem('week','Задания недели'));
    button(sub,'Долгосрочные цели',()=>window.__citadelShell.openSystem('goals','Цели'));
  }
@@ -98,7 +98,7 @@
      }
    }
    ritual('morning','Утро');
-   if(plan.day.length||plan.optional.includes('steps')){
+   if(plan.day.length||plan.optional.includes('steps')||plan.optional.includes('workout')){
      const day=compactSection(p,'День');
      if(plan.day.includes('steps')||plan.optional.includes('steps')){
        const steps=make('details',null,day);steps.className='na-step-entry';
@@ -108,16 +108,16 @@
        if(window.VkachAdaptive){const label=make('span','Как далась ходьба? (необязательно)',form);label.className='na-step-rating-label';const r=ratings(form,rating=>{selectedRating=selectedRating===rating?null:rating;Array.from(r.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(['easy','normal','hard'][i]===selectedRating)));});for(const b of r.children)b.setAttribute('aria-pressed','false');}
        button(form,'Сохранить шаги',async()=>{if(input.value===''||!input.validity.valid)throw Error('Введите целое число шагов от 0 до 1 000 000');const amount=Number(input.value);if(selectedRating)await adaptive({type:'steps',amount,rating:selectedRating});else await event('steps',{amount});}).classList.add('na-primary-action');
      }
-     compactTask(day,'Питание',todayFood?.complete?'День закрыт':todayFood?.items?'Есть записи':'Открыть дневник',()=>window.__citadelShell.openFood(false),!!todayFood?.complete);
+     if(plan.day.includes('food-log'))compactTask(day,'Питание',todayFood?.complete?'День закрыт':todayFood?.items?'Есть записи':'Открыть дневник',()=>window.__citadelShell.openFood(false),!!todayFood?.complete);
      if(plan.day.includes('meditation'))compactTask(day,'Медитация',plan.meditationDone?'Выполнено':(profile.meditationTarget??300)/60+' мин',()=>tab('meditation'),plan.meditationDone);
+     const workoutLabel=plan.scheduled.includes('gym-workout')?'Тренировка в зале':'Упражнения';
+     const workoutDetail={done:'Выполнено',active:'Продолжить',planned:'По плану',rest:'Отдых',optional:'По желанию'}[plan.workoutStatus];
+     compactTask(day,workoutLabel,workoutDetail,()=>tab('workouts'),plan.workoutDone?true:plan.workoutStatus==='planned'?false:undefined);
+
    }
    ritual('evening','Вечер');
    if(plan.optional.includes('journal'))compactTask(p,'Дневник','По желанию',()=>tab('journal'),plan.journalDone);
-   if(plan.scheduled.length){const s=compactSection(p,'По расписанию');
-     if(plan.scheduled.includes('home-workout'))compactTask(s,'Домашняя тренировка','',()=>tab('workouts'),plan.workoutDone);
-     if(plan.scheduled.includes('gym-workout'))compactTask(s,'Тренировка в зале','',()=>tab('workouts'),plan.workoutDone);
-     if(plan.scheduled.includes('reading'))compactTask(s,'Чтение',plan.readingPages+'/10 стр.',()=>tab('books'),plan.readingPages>=10);
-   }
+   if(plan.scheduled.includes('reading')){const s=compactSection(p,'По расписанию');compactTask(s,'Чтение',plan.readingPages+'/10 стр.',()=>tab('books'),plan.readingPages>=10);}
    if(window.VkachAdaptive){const ready=['reading','gym'].find(k=>A.eligible(profile,k,date()));if(ready){const offer=compactSection(p,'Доступна новая фаза');text(offer,ready==='reading'?'Путь Знаний':'Пробуждение Силы');button(offer,'Начать',()=>event('activate',{kind:ready,confirmed:true}));button(offer,'Не сейчас',()=>event('phase-defer',{kind:ready,days:7}));}}
    compactLinkGrid(p);
  }
@@ -194,8 +194,7 @@
    const plan=A.plan(profile,date()),notices=A.reminderList(profile,date(),new Date().getHours());if(notices.length)text(p,'Напоминания: '+notices.map(k=>reminderNames[k]).join(' · '));const record=profile.days[date()]||{rituals:{}};
    function ritual(key,label){const completed=plan[key].filter(id=>id==='journal'?plan.journalDone:record.rituals[id]).length;const g=group(p,key,label+' · '+completed+'/'+plan[key].length);for(const id of plan[key]){if(id==='journal'){button(g,plan.journalDone?'Дневник · запись сохранена':'Дневник · запись за сегодня',()=>tab('journal'),plan.journalDone).classList.add('na-full');continue;}button(g,names[id],()=>event('ritual',{key:id,done:!record.rituals[id]}),!!record.rituals[id]).classList.add('na-full');}}
    ritual('morning','Утро');const day=group(p,'day','День');if(plan.day.includes('steps')||plan.optional.includes('steps')){const i=field(day,plan.day.includes('steps')?'Фактические шаги':'Фактические шаги (по желанию)',record.steps,'number');text(day,'Ориентир: '+profile.stepGoal+(plan.stepsDone?' · выполнено':''));button(day,'Сохранить шаги',()=>{if(i.value==='')throw Error('Введите количество');return event('steps',{amount:Number(i.value)});});}button(day,todayFood?.complete?'Трапезная · дневник заполнен':todayFood?.items?'Трапезная · есть записи':'Открыть Трапезную',()=>window.__citadelShell.openFood(true),!!todayFood?.complete);if(plan.day.includes('meditation'))button(day,plan.meditationDone?'Тишина разума · выполнено':'Тишина разума',()=>tab('meditation'),plan.meditationDone);ritual('evening','Вечер');if(plan.optional.includes('journal'))button(p,'Дневник (день восстановления)',()=>tab('journal'),plan.journalDone);
-   if(plan.scheduled.includes('home-workout'))button(p,'Домашняя тренировка по готовности',()=>tab('workouts'));
-   if(plan.scheduled.includes('gym-workout'))button(p,'Зал по готовности',()=>tab('workouts'),plan.workoutDone);
+   button(day,plan.workoutDone?'Упражнения · выполнено':plan.workoutStatus==='planned'?'Упражнения · по плану':plan.workoutStatus==='active'?'Упражнения · продолжить':plan.workoutStatus==='rest'?'Упражнения · отдых':'Упражнения · по желанию',()=>tab('workouts'),plan.workoutDone);
    if(plan.scheduled.includes('reading'))button(p,'Путь Знаний · '+plan.readingPages+'/10 стр.',()=>tab('books'),plan.readingPages>=10);
   }else if(activeTab==='progress'){
    progressPanel(p,profile);
@@ -494,7 +493,7 @@
  function worldFacts(){return VkachAwakeningWorld.facts(state(),date());}
  function fateEvidence(){return VkachAwakeningWorld.fateEvidence(state(),date(),purchases());}
  function openForge(){window.__citadelShell.openSystem('week','Кузница · план недели');}
- function searchRows(){const p=state();if(!p)return [];const plan=A.plan(p,date());return [...plan.morning,...plan.evening,...plan.day,...plan.scheduled].map(k=>({tab:'today',label:names[k]||({journal:'Дневник Спящего',meditation:'Тишина разума',steps:'Ходьба',reading:'Путь Знаний','home-workout':'Домашняя тренировка','gym-workout':'Тренировка в зале','food-log':'Дневник питания'})[k]||k})).concat(Object.values(weekTasks).map(label=>({tab:'week',label})),Object.values(p.weeklyDefs||{}).filter(x=>!x.archived).map(x=>({tab:'week',label:x.title})),Object.values(p.goals||{}).filter(x=>x.status!=='archived').map(x=>({tab:'goals',label:x.title})),[{tab:'goals',label:'Динамика веса'},{tab:'goals',label:'Накопления'},{tab:'goals',label:'Посильная активность'}]);}
+ function searchRows(){const p=state();if(!p)return [];const plan=A.plan(p,date());return [...plan.morning,...plan.evening,...plan.day,...plan.optional.filter(k=>k==='workout'),...plan.scheduled.filter(k=>!k.endsWith('-workout'))].map(k=>({tab:'today',label:names[k]||({journal:'Дневник Спящего',meditation:'Тишина разума',steps:'Ходьба',workout:'Упражнения',reading:'Путь Знаний','home-workout':'Домашняя тренировка','gym-workout':'Тренировка в зале','food-log':'Дневник питания'})[k]||k})).concat(Object.values(weekTasks).map(label=>({tab:'week',label})),Object.values(p.weeklyDefs||{}).filter(x=>!x.archived).map(x=>({tab:'week',label:x.title})),Object.values(p.goals||{}).filter(x=>x.status!=='archived').map(x=>({tab:'goals',label:x.title})),[{tab:'goals',label:'Динамика веса'},{tab:'goals',label:'Накопления'},{tab:'goals',label:'Посильная активность'}]);}
  function momentSnapshot(){
    const p=state();if(!p)return null;
    const today=date(),docs=PlanSync._docs(),atDay=ts=>Number.isFinite(ts)&&ts>0?A.localDay(new Date(ts)):null;

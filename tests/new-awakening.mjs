@@ -33,4 +33,18 @@ test('meditation target changes only voluntarily and historical day keeps its ta
 test('meal import validates portion-based estimates, accepts missing optional nutrients and rejects invalid input',()=>{const x=A.parseMealEstimate('[{"name":"Fixture","grams":150,"kcal":100,"protein":8}]')[0];assert.deepEqual(x,{name:'Fixture',grams:150,base:150,mode:'estimate',values:{kcal:100,protein:8,fat:null,carbs:null}});assert.throws(()=>A.parseMealEstimate('[{"name":"Fixture","grams":-2,"kcal":100}]'));assert.throws(()=>A.parseMealEstimate('[{"name":"Fixture","grams":10}]'));assert.throws(()=>A.parseMealEstimate('{"name":"Fixture"}'));});
 test('gym schedule is optional and wins over overlapping home day; consolidation only changes label',()=>{let p=event(ready(),'activate','2027-01-16',{kind:'reading',confirmed:true});for(const d of ['27','28','29','30'])p=event(p,'ritual','2027-01-'+d,{key:'teeth-am',done:true});p=event(p,'check','2027-02-01',{value:'easy'});p=event(p,'activate','2027-02-01',{kind:'gym',confirmed:true});assert(!A.plan(p,'2027-02-02').scheduled.includes('gym-workout'));p=event(p,'workout-days','2027-02-01',{kind:'gym',days:[2,5]});assert(A.plan(p,'2027-02-02').scheduled.includes('gym-workout'));assert(!A.plan(p,'2027-02-02').scheduled.includes('home-workout'));assert.equal(A.phaseLabel(p,'2027-02-14'),'Пробуждение Силы');assert.equal(A.phaseLabel(p,'2027-02-15'),'Укрепление');});
 test('exercise progression is optional, one focus at a time, requires recent comfort and distinct training days',()=>{let p=fresh();for(const [d,id] of [['2027-01-13','a'],['2027-01-15','b']])p=event(p,'workout',d,{id,kind:'home',minutes:3,effort:'easy',exercises:[{kind:'chair-squat',sets:1,reps:2}]});p=event(p,'check','2027-01-16',{value:'easy'});assert.deepEqual(A.exerciseProposal(p,'2027-01-16'),['chair-squat']);assert.throws(()=>event(p,'exercise-focus','2027-01-16',{exercise:'chair-squat',focus:'reps'}));p=event(p,'exercise-focus','2027-01-16',{exercise:'chair-squat',focus:'technique',confirmed:true});assert.deepEqual(A.exerciseProposal(p,'2027-01-16'),[]);assert.throws(()=>event(p,'exercise-focus','2027-01-16',{exercise:'chair-squat',focus:'reps',confirmed:true}));const before=A.economy(p).earned;p=event(p,'exercise-focus-close','2027-01-17',{result:'ease'});assert.equal(p.mode,'light');assert(!p.exerciseFocus);assert.equal(A.economy(p).earned,before);});
+test('exercise entry is always accessible, planned twice, and stays completed after quota or recovery',()=>{
+ let p=fresh(),day='2027-01-02';
+ assert(A.plan(p,day).optional.includes('workout'));assert.equal(A.plan(p,day).workoutStatus,'optional');
+ assert(A.plan(p,'2027-01-05').day.includes('workout'));assert.equal(A.plan(p,'2027-01-05').workoutStatus,'planned');
+ assert.equal(A.plan({...p,adaptive:{session:{day}}},day).workoutStatus,'active');
+ p=event(p,'workout',day,{id:'first',kind:'home',minutes:1});
+ assert(A.plan(p,day).workoutDone);assert.equal(A.plan(p,day).workoutStatus,'done');
+ p=event(p,'workout','2027-01-05',{id:'second',kind:'home',minutes:1});p=event(p,'workout','2027-01-08',{id:'third',kind:'home',minutes:1,effort:'hard'});
+ assert.equal(A.weeklyCount(p,A.week('2027-01-08'),'home'),2);
+ assert.equal(A.plan(p,'2027-01-08').workoutStatus,'done');
+ p=event(p,'mode','2027-01-09',{value:'recovery'});
+ assert(A.plan(p,'2027-01-09').optional.includes('workout'));assert.equal(A.plan(p,'2027-01-09').workoutStatus,'rest');
+ assert.equal(A.plan(p,'2027-01-08').workoutStatus,'done');
+});
 console.log(`${n} domain tests passed`);

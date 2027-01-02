@@ -19,7 +19,7 @@ modes.add_argument('--topology', type=Path, help='Private topology JSON; distinc
 modes.add_argument('--original-config', type=Path, help='SDK config retrieved from the new dedicated original project only')
 args = parser.parse_args()
 production = args.original_config is not None
-version = '2.0.1' if production else '2.0.0'
+version = '2.0.2' if production else '2.0.0'
 if production:
     cfg = json.loads(args.original_config.read_text())
     project = 'vkach-original-270102'
