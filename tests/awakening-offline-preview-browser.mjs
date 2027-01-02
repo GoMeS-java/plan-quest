@@ -78,6 +78,8 @@ try{
  await p.waitForFunction(()=>Object.values(VkachAwakeningLab.state().days).some(r=>r.rituals?.wash===true));
  await panel.getByLabel('Шаги: внести или исправить').click();
  await panel.getByLabel('Фактические шаги').fill('4321');await panel.getByRole('button',{name:'Легко',exact:true}).click();
+ assert(await panel.locator('.na-step-form').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+ await panel.getByRole('button',{name:'Сохранить шаги',exact:true}).click();
  await p.waitForFunction(()=>document.querySelector('.na-step-entry summary')?.textContent.replace(/\s/g,'').includes('4321/6000'));
  await p.screenshot({path:'test-results/offline-compact-today.png'});
  await panel.getByRole('button',{name:'Отчёт за 7 дней',exact:true}).click();
@@ -124,6 +126,14 @@ try{
  await panel.getByRole('button',{name:'Сохранить занятие',exact:true}).click();await p.waitForFunction(()=>Object.values(VkachAwakeningLab.state().days).some(d=>Object.values(d.workouts||{}).some(w=>w.exercises.length===3&&w.effort==='hard')));
  await panel.getByRole('button',{name:'‹ Сегодня'}).click();await panel.getByText('Другие разделы').click();await panel.getByRole('button',{name:'Медитация',exact:true}).click();assert.equal(await panel.getByLabel('Продолжительность (мин.)').isVisible(),false);await panel.getByRole('button',{name:'Начать',exact:true}).click();await panel.getByRole('button',{name:'Пауза',exact:true}).waitFor();await p.waitForTimeout(1200);await panel.getByRole('button',{name:'Завершить',exact:true}).click();await panel.getByText('Как прошла медитация?').waitFor();await panel.getByRole('button',{name:'Нормально',exact:true}).click();await p.waitForFunction(()=>VkachAwakeningLab.state().timer.feedback==='normal');
  await p.evaluate(()=>window.__citadelShell.openFood(false));const food=p.locator('#food');await food.getByRole('button',{name:'Добавить еду',exact:true}).click();await food.getByRole('button',{name:'‹ Дневник питания',exact:true}).click();await food.getByRole('button',{name:'Добавить еду',exact:true}).waitFor();
+ await food.getByRole('button',{name:'Завершить дневник за день'}).click();await food.getByText('День закрыт ✓',{exact:true}).waitFor();
+ await food.getByRole('button',{name:'Открыть день снова'}).click();
+ await food.getByRole('button',{name:'Завершить дневник за день'}).waitFor();
+ await food.getByText('Из ChatGPT',{exact:true}).click();
+ await food.getByLabel('Запись из ChatGPT').fill(JSON.stringify({date:await p.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}),kind:'snack',items:[{name:'Тестовая порция',kcal:300}]}));
+ await food.getByRole('button',{name:'Проверить запись'}).click();await food.getByRole('button',{name:'Добавить в дневник'}).click();
+ await food.getByText('Тестовая порция · 300 ккал',{exact:true}).waitFor();
+
  await p.evaluate(()=>window.__citadelShell.openSystem('money','Финансы'));const money=p.locator('#money');assert.equal(await money.locator('#log').isVisible(),false);await money.getByText('Операции',{exact:true}).click();assert.equal(await money.locator('#log').evaluate(n=>n.closest('details').open),true);
  await p.evaluate(()=>window.__citadelShell.openSystem('wardrobe','Профиль'));assert.equal(await p.locator('#profile-portrait').evaluate(n=>n.open),false);
  await p.evaluate(()=>window.__citadelShell.openSystem('today','Сегодня'));

@@ -96,3 +96,18 @@ body.citadel-shell-active .citadel-system-dialog .na-panel .na-primary-action{di
 .na-rating{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .na-rating .na-button{min-width:0;padding:10px 4px;white-space:normal;font-size:0.92rem}
 .na-prescription{display:block;color:#e3cda7;font-size:1.35rem;margin:10px 0}
+
+/* Daily walking: flow vertically at every viewport; rating never squeezes the input. */
+.na-panel .na-step-form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:12px 4px;min-width:0}
+.na-panel .na-step-form label{display:grid;gap:4px;min-width:0;margin:0!important;font-size:13px}
+.na-panel .na-step-form input{width:100%;min-width:0;box-sizing:border-box;font-size:16px}
+.na-step-rating-label{font-size:12px;color:#cbbdd1}
+body.citadel-shell-active .citadel-system-dialog .na-step-form .na-rating{width:100%;min-width:0;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0}
+body.citadel-shell-active .citadel-system-dialog .na-step-form .na-rating button{width:100%;min-width:0;margin:0;padding:8px 3px;white-space:nowrap;word-break:normal;overflow-wrap:normal;font-size:clamp(11px,3vw,14px)}
+.na-step-form .na-rating button[aria-pressed=true]{background:#47344e;border-color:#ad8fc0;color:#ffe7c2}
+.na-step-form .na-primary-action{margin:0!important}
+#food .food-day-close{display:grid;gap:5px;margin:10px 0;padding:10px;border:1px solid #6c577d;border-radius:7px;background:#282031}
+#food .food-day-close button,#food .food-import button{width:100%;min-height:44px;margin:0;white-space:normal}
+#food .food-day-close small{color:#c6b6cd;font-size:12px}
+#food .food-import textarea{width:100%;min-height:100px;box-sizing:border-box;font:14px monospace;resize:vertical}
+#food .food-import-preview{white-space:pre-wrap;overflow-wrap:anywhere}

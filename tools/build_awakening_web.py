@@ -19,6 +19,7 @@ modes.add_argument('--topology', type=Path, help='Private topology JSON; distinc
 modes.add_argument('--original-config', type=Path, help='SDK config retrieved from the new dedicated original project only')
 args = parser.parse_args()
 production = args.original_config is not None
+version = '2.0.1' if production else '2.0.0'
 if production:
     cfg = json.loads(args.original_config.read_text())
     project = 'vkach-original-270102'
@@ -49,7 +50,7 @@ if OUT.exists():
     shutil.rmtree(OUT)
 # The underlying source of truth is the released Android UI, not the older lab.
 subprocess.run([sys.executable, 'tools/build_awakening_offline.py'], cwd=ROOT,
-               env={**os.environ, 'VKACH_RELEASE': '1', 'VKACH_VERSION_NAME': '2.0.0'}, check=True)
+               env={**os.environ, 'VKACH_RELEASE': '1', 'VKACH_VERSION_NAME': version}, check=True)
 shutil.copytree(ROOT/'awakening-offline-preview', OUT)
 for p in OUT.rglob('*'):
     if p.suffix in ('.js', '.html'):
@@ -59,12 +60,13 @@ for p in OUT.rglob('*'):
 
 page = OUT/'index.html'
 html = page.read_text()
-html, count = re.subn(r'window\.APP_VERSION\s*=\s*"[^"]+"', 'window.APP_VERSION = "2.0.0"', html)
+html, count = re.subn(r'window\.APP_VERSION\s*=\s*"[^"]+"', f'window.APP_VERSION = "{version}"', html)
 assert count >= 1
 # Staging uses real release UI but explicitly prohibits real personal data.
 if not production:
     html = html.replace('НОВОЕ ПРОБУЖДЕНИЕ', 'ПРОВЕРКА ВЕБ-ВЕРСИИ · Только тестовые данные')
 else:
+    html=html.replace('Правила Заклятия: каждая невыполненная ежедневная задача забирает 1 осколок. Ниже нуля осколки не уходят, ранг не падает. Если вернёшься после пропущенного дня, Заклятие начислит +3.', 'Выполненные задания дают награды. За пропуски штрафов нет.')
     # Preserve the compact release UI while enabling only the separate Firebase
     # adapter. The old Google Drive transport remains disabled.
     html = html.replace('<script src="localdb.js"></script>', '<script src="cloud-sync.js"></script><script src="cloud-firebase.js"></script><script src="localdb.js"></script>')

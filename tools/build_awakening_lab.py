@@ -243,10 +243,10 @@ db.write_text(s)
 m=out/'manifest.json';manifest=json.loads(m.read_text());manifest.update(name='Вкач · Лаборатория',short_name='Вкач LAB',id='./awakening-lab');m.write_text(json.dumps(manifest,ensure_ascii=False))
 # Quick estimate import is a draft in the same food editor, never a new ledger.
 food_ui=out/'food-ui.js';food_code=food_ui.read_text()
-anchor='      body.append(total, complete);'
+anchor='      } else body.append(complete);'
 assert food_code.count(anchor)==1
 food_code=food_code.replace(anchor,anchor+'''
-      const quick=element('details',null,'food-entry');
+      if(!compact()){const quick=element('details',null,'food-entry');
       quick.append(element('summary','Добавить расчёт КБЖУ из ChatGPT'));
       quick.append(element('p','Вставь подтверждённый расчёт. Все значения — на всю указанную порцию; запись будет приблизительной.'));
       const kindSelect=element('select');kindSelect.setAttribute('aria-label','Приём пищи для расчёта');
@@ -255,7 +255,7 @@ food_code=food_code.replace(anchor,anchor+'''
       raw.placeholder='[{"name":"Название","grams":100,"kcal":120,"protein":5,"fat":4,"carbs":16}]';
       quick.append(kindSelect,raw,button('Открыть черновик расчёта',()=>{
         try{const items=VkachNewAwakening.parseMealEstimate(raw.value).map(x=>model.position({...x,id:model.makeId()}));editorFor(day,kindSelect.value,items);}catch(e){report('Проверь формат расчёта: '+e.message);}
-      }));body.append(quick);
+      }));body.append(quick);}
 ''')
 # The estimate parser is local; remove remaining-target language from the lab food summary.
 food_code=food_code.replace("""      if (view.kcal != null) {

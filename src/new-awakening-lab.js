@@ -102,11 +102,13 @@
      const day=compactSection(p,'День');
      if(plan.day.includes('steps')||plan.optional.includes('steps')){
        const steps=make('details',null,day);steps.className='na-step-entry';
-       const summary=make('summary',null,steps);make('span','Шаги',summary);make('span',(record.steps==null?'—':record.steps.toLocaleString('ru-RU'))+' / '+(record.stepGoal??profile.stepGoal).toLocaleString('ru-RU')+(plan.stepsDone?' ✓':''),summary).className='na-task-value';summary.setAttribute('aria-label','Шаги: внести или исправить');
-       const form=make('div',null,steps);form.className='na-inline-entry';const input=field(form,'Фактические шаги',record.steps,'number');input.inputMode='numeric';
-       if(window.VkachAdaptive){text(form,'Как далась ходьба?');ratings(form,rating=>{if(input.value==='')throw Error('Введите количество');return adaptive({type:'steps',amount:Number(input.value),rating});});button(form,'Сохранить без оценки',()=>{if(input.value==='')throw Error('Введите количество');return event('steps',{amount:Number(input.value)});});}else button(form,'Сохранить',()=>{if(input.value==='')throw Error('Введите количество');return event('steps',{amount:Number(input.value)});});
+       const summary=make('summary',null,steps);make('span',record.steps==null?'Записать шаги':'Изменить шаги',summary).className='na-task-label';make('span',(record.steps==null?'—':record.steps.toLocaleString('ru-RU'))+' / '+(record.stepGoal??profile.stepGoal).toLocaleString('ru-RU')+(plan.stepsDone?' ✓':''),summary).className='na-task-value';summary.setAttribute('aria-label','Шаги: внести или исправить');
+       const form=make('div',null,steps);form.className='na-step-form';const input=field(form,'Шагов за сегодня',record.steps,'number');input.setAttribute('aria-label','Фактические шаги');input.inputMode='numeric';input.min='0';input.max='1000000';input.step='1';input.placeholder='Например, 3200';
+       let selectedRating=null;
+       if(window.VkachAdaptive){const label=make('span','Как далась ходьба? (необязательно)',form);label.className='na-step-rating-label';const r=ratings(form,rating=>{selectedRating=selectedRating===rating?null:rating;Array.from(r.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(['easy','normal','hard'][i]===selectedRating)));});for(const b of r.children)b.setAttribute('aria-pressed','false');}
+       button(form,'Сохранить шаги',async()=>{if(input.value===''||!input.validity.valid)throw Error('Введите целое число шагов от 0 до 1 000 000');const amount=Number(input.value);if(selectedRating)await adaptive({type:'steps',amount,rating:selectedRating});else await event('steps',{amount});}).classList.add('na-primary-action');
      }
-     compactTask(day,'Питание',todayFood?.complete?'Заполнено':todayFood?.items?'Есть записи':'',()=>window.__citadelShell.openFood(true),!!todayFood?.complete);
+     compactTask(day,'Питание',todayFood?.complete?'День закрыт':todayFood?.items?'Есть записи':'Открыть дневник',()=>window.__citadelShell.openFood(false),!!todayFood?.complete);
      if(plan.day.includes('meditation'))compactTask(day,'Медитация',plan.meditationDone?'Выполнено':(profile.meditationTarget??300)/60+' мин',()=>tab('meditation'),plan.meditationDone);
    }
    ritual('evening','Вечер');

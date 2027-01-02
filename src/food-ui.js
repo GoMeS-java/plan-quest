@@ -254,10 +254,10 @@
       }));
       const facts = element('div', null, 'food-stack');
       facts.hidden = row.mode === 'unknown';
-      const base=input('База КБЖУ, г', row.base, value => update('base', value), { decimal: true });
+      const base=row.wholePortion ? element('small','КБЖУ за всю порцию') : input('База КБЖУ, г', row.base, value => update('base', value), { decimal: true });
       if(compact())facts.append(nutrientFields(row.values,changed,['kcal']),disclosure('БЖУ и база расчёта',base,nutrientFields(row.values,changed,['protein','fat','carbs'])));else facts.append(base,nutrientFields(row.values,changed));
       section.append(heading, input('Название', row.name, value => update('name', value), { maxLength: 120 }),
-        input(massLabel, row.grams, value => update('grams', value), { decimal: true }),
+        row.wholePortion ? element('small','Порция · масса неизвестна') : input(massLabel, row.grams, value => update('grams', value), { decimal: true }),
         select('Способ учёта', Object.entries(model.modes), row.mode, value => {
           facts.hidden = value === 'unknown';
           update('mode', value);
@@ -460,7 +460,26 @@
       const complete = check('Дневник заполнен', view.complete, value => run(
         () => transact(tx => model.setComplete(tx, day, value)), () => { report(''); render(); }
       ));
-      body.append(total, complete);
+      body.append(total);
+      if(compact()) {
+        const closeCard=element('section',null,'food-day-close');
+        closeCard.append(element('strong',view.complete?'День закрыт ✓':'День открыт'),element('small',view.complete?'Можно открыть снова, если нужно дополнить записи.':'Закрой день, когда все приёмы пищи записаны.'));
+        closeCard.append(button(view.complete?'Открыть день снова':'Завершить дневник за день',()=>run(()=>transact(tx=>model.setComplete(tx,day,!view.complete)),()=>{report(view.complete?'День снова открыт':'Дневник за день завершён');render();}),view.complete?'':'food-primary'));
+        body.append(closeCard);
+        const area=element('textarea');area.rows=4;area.maxLength=20000;area.setAttribute('aria-label','Запись из ChatGPT');area.placeholder='Вставь запись из ChatGPT';
+        const preview=element('div',null,'food-import-preview');
+        const confirmImport=button('Проверить запись',()=>{
+          preview.replaceChildren();
+          try {
+            const packet=model.chatPacket(area.value,day);
+            preview.append(element('strong',model.kinds[packet.kind]+' · '+dateText(day)));
+            for(const item of packet.items)preview.append(element('p',item.name+' · '+format.format(model.portion(item,'kcal'))+' ккал'+(item.wholePortion?' · масса неизвестна':'')));
+            preview.append(button('Добавить в дневник',()=>run(()=>transact(tx=>model.importChat(tx,packet)),result=>{report(result?.duplicate?'Эта запись уже добавлена':'Запись добавлена');render();}),'food-primary'));
+          } catch(e) { preview.append(element('p',e.message)); }
+        });
+        area.addEventListener('input',()=>preview.replaceChildren());
+        const importPanel=disclosure('Из ChatGPT',area,confirmImport,preview);importPanel.className='food-import';body.append(importPanel);
+      } else body.append(complete);
       if (lastDeleted?.date === day) {
         body.appendChild(button('Отменить удаление', () => run(
           () => transact(tx => model.setDeleted(tx, lastDeleted, false)), () => {
@@ -494,7 +513,7 @@
       const list = element('ul');
       for (const row of meal.items) {
         const value = model.portion(row, 'kcal');
-        list.appendChild(element('li', row.name + ' · ' + format.format(row.grams) + ' г · ' +
+        list.appendChild(element('li', row.name + ' · ' + (row.wholePortion ? 'порция (масса неизвестна)' : format.format(row.grams) + ' г') + ' · ' +
           (value == null ? 'ккал неизвестны' : format.format(value) + ' ккал') + ' · ' + model.modes[row.mode]));
       }
       const buttons = element('div', null, 'food-row');

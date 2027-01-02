@@ -76,8 +76,9 @@
       throw problem('Введи хотя бы один показатель или выбери «Без расчёта».');
     }
     return {
-      id: raw.id, name: name(raw.name), grams: mass(raw.grams), mode: raw.mode,
-      base: raw.mode === 'unknown' ? 1 : mass(raw.base), values,
+      id: raw.id, name: name(raw.name), grams: raw.wholePortion === true ? 1 : mass(raw.grams), mode: raw.mode,
+      ...(raw.wholePortion === true ? { wholePortion: true } : {}),
+      base: raw.wholePortion === true || raw.mode === 'unknown' ? 1 : mass(raw.base), values,
       source: validId(raw.source) ? raw.source : null
     };
   }
@@ -217,7 +218,7 @@
     const priorItems = new Map((previous?.items ?? []).map(item => [item.id, item]));
     return items.map(item => {
       const prior = priorItems.get(item.id);
-      if (same(item, prior)) return item;
+      if (item.wholePortion || same(item, prior)) return item;
       const key = productKey(item);
       const source = item.source && tx.get(collections.catalog + '/' + item.source);
       const keepSource = readable('catalog', source) && (source.type === 'recipe' || productKey(source) === key ||
@@ -254,6 +255,37 @@
     reopenDay(tx, data.date, now);
     log(tx, row, previous ? (portionsChanged ? 'portion' : 'edit') : 'create', now);
     return row;
+  }
+
+  // Explicit local import: no network or access to another profile. Stable
+  // IDs keep retries of the identical confirmed packet from creating duplicates.
+  function chatPacket(text, date) {
+    if (typeof text !== 'string' || text.length > 20000) throw problem('Слишком большой текст.');
+    let packet;
+    try { packet = JSON.parse(text.trim()); } catch { throw problem('Вставь JSON-запись целиком.'); }
+    if (!packet || packet.date !== date || !has(kinds, packet.kind) ||
+        !Array.isArray(packet.items) || !packet.items.length || packet.items.length > limit)
+      throw problem('Проверь дату, приём пищи и список продуктов.');
+    const items = packet.items.map((row, i) => {
+      if (!row || typeof row.name !== 'string') throw problem('Проверь название продукта.');
+      const grams = number(row.grams), values = nutrients(row);
+      if (values.kcal == null || grams === 0) throw problem('Укажи калории и, если известна, массу.');
+      return position({id:'item-'+i,name:row.name,grams:grams ?? 1,base:grams ?? 1,
+        wholePortion:grams == null,mode:'estimate',values});
+    });
+    const data = {date,kind:packet.kind,items};
+    return {...data,id:'chat-'+productId(JSON.stringify(data))};
+  }
+
+  function importChat(tx, packet, now = Date.now()) {
+    const path = collections.meals + '/' + packet.id;
+    const existing = tx.get(path);
+    if (existing) return {duplicate:true};
+    const row = stamp({...packet,deleted:false},null,now);
+    tx.set(path,row);
+    reopenDay(tx,row.date,now);
+    log(tx,row,'create',now);
+    return {duplicate:false};
   }
 
   function setDeleted(tx, expected, deleted, now = Date.now()) {
@@ -336,7 +368,7 @@
     for (const meal of meals) {
       if (meal?.deleted || !readable('meals', meal)) continue;
       for (const item of meal.items) {
-        if (tracked.has(item.source)) continue;
+        if (item.wholePortion || tracked.has(item.source)) continue;
         const key = productKey(item);
         const lastUsed = meal.updated || meal.created || 0;
         if (products.has(key) || (history.has(key) && history.get(key).lastUsed > lastUsed)) continue;
@@ -406,6 +438,6 @@
   root.VkachFood = Object.freeze({
     start, kinds, modes, keys, collections, limit, validDate, checkKey, makeId, mass, position, portion, totals,
     suggestedCalories, putDraft, clearDraft, finishMeal, setDeleted, setComplete, recipe, saveCatalog, favorite,
-    fromCatalog, library, searchName, favoriteFromHistory, setGoal, read, savedMeal
+    fromCatalog, library, searchName, favoriteFromHistory, setGoal, read, savedMeal, chatPacket, importChat
   });
 })(globalThis);
