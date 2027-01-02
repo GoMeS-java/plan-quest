@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {inspectReleaseTopology as inspect} from '../cloud/awakening-candidate/release-topology.mjs';
+// Invented identifiers only. No account IDs, real hosts or data.
+const fixture={legacyOriginal:{appUrl:'https://old.example.invalid/plan-quest/',projectId:'legacy-fixture',databaseUrl:'https://legacy-fixture-default-rtdb.firebaseio.com',oauthClientId:'100-oldfixture.apps.googleusercontent.com'},personal:{appUrl:'https://old.example.invalid/separate/',projectId:'personal-fixture',databaseUrl:'https://personal-fixture-default-rtdb.firebaseio.com',oauthClientId:'200-personalfixture.apps.googleusercontent.com'},candidate:{appUrl:'https://new.example.invalid/',projectId:'new-fixture',databaseUrl:'https://new-fixture-default-rtdb.europe-west1.firebasedatabase.app',oauthClientId:'300-newfixture.apps.googleusercontent.com'}};
+const check=(patch,code)=>{const copy=structuredClone(fixture);Object.assign(copy.candidate,patch);const report=inspect(copy);assert.equal(report.status,'blocked');assert(report.issues.includes(code));assert.equal(report.liveIsolationVerified,false);assert.equal(report.authorizationGranted,false);};
+const good=inspect(fixture);assert.equal(good.status,'declared-topology-distinct');assert.equal(good.liveIsolationVerified,false);assert.equal(good.authorizationGranted,false);
+check({appUrl:'https://OLD.example.invalid/entirely-new-path/'},'shared-origin-personal');
+check({appUrl:'https://old.example.invalid/new-original/'},'shared-origin-legacy-original');
+check({projectId:fixture.personal.projectId},'shared-project-personal');check({projectId:fixture.legacyOriginal.projectId},'shared-project-legacy-original');
+check({databaseUrl:'https://personal-fixture-default-rtdb.europe-west1.firebasedatabase.app'},'shared-database-personal');check({databaseUrl:fixture.legacyOriginal.databaseUrl},'shared-database-legacy-original');
+check({oauthClientId:fixture.personal.oauthClientId},'shared-oauth-personal');check({oauthClientId:fixture.legacyOriginal.oauthClientId},'shared-oauth-legacy-original');
+for(const bad of [{appUrl:'http://new.example.invalid'},{appUrl:'https://user:password@new.example.invalid'},{appUrl:'https://new.example.invalid?token=fixture'},{databaseUrl:'https://new.example.invalid'},{databaseUrl:'https://new-fixture-default-rtdb.firebaseio.com/private'},{projectId:'demo-fixture'},{oauthClientId:''},{credential:'fixture'}])check(bad,'invalid-candidate');
+assert.equal(inspect({...fixture,personal:null}).status,'blocked');assert.equal(inspect({...fixture,secret:'fixture'}).status,'blocked');assert(!JSON.stringify(inspect({...fixture,secret:'fixture'})).includes('fixture'));
+console.log('PASS release topology: shared origin/path, project, database aliases, OAuth, malformed or missing metadata denied; no live-isolation or reset authorization claim');

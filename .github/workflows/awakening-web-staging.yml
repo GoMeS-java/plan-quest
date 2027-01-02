@@ -1,0 +1,39 @@
+name: Awakening isolated web staging
+on:
+  pull_request:
+    paths:
+      - 'tools/build_awakening_web.py'
+      - 'tools/build_awakening_offline.py'
+      - 'tools/build_awakening_lab.py'
+      - 'android-offline/web/**'
+      - 'src/new-awakening*'
+      - 'tests/awakening-web-*.mjs'
+      - '.github/workflows/awakening-web-staging.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.head_ref == 'feat/vkach-2-new-awakening' || github.ref == 'refs/heads/feat/vkach-2-new-awakening'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install pillow
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: python tools/build_awakening_web.py --local-test-origin http://127.0.0.1:18765
+      - run: node tests/awakening-web-guard.mjs
+      - run: node tests/awakening-web-staging.mjs
+      - run: |
+          printf '%s\n' '{"projectId":"vkach-original-270102","authDomain":"vkach-original-270102.firebaseapp.com","databaseURL":"https://vkach-original-270102-default-rtdb.europe-west1.firebasedatabase.app","appId":"fixture-app","apiKey":"fixture-key"}' > /tmp/awakening-fixture.json
+          python tools/build_awakening_web.py --original-config /tmp/awakening-fixture.json
+          node tests/awakening-original-guard.mjs
+          node tests/awakening-original-browser.mjs

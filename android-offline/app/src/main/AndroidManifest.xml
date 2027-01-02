@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="ru.gomes.vkach.awakening.preview7" android:versionCode="7" android:versionName="2.0-preview7">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
+  <!-- No INTERNET, storage, account, notification or other dangerous permission. -->
+  <application android:label="Вкач · Проверка 7" android:icon="@drawable/icon" android:theme="@style/AppTheme" android:allowBackup="false" android:fullBackupContent="false" android:usesCleartextTraffic="false" android:debuggable="false">
+    <activity android:name="ru.gomes.vkach.awakening.preview.MainActivity" android:exported="true" android:configChanges="keyboardHidden|orientation|screenSize" android:windowSoftInputMode="adjustResize">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+    </activity>
+  </application>
+</manifest>

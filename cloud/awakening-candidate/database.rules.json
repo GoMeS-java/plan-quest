@@ -1,0 +1,58 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "awakeningOriginal": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && auth.token.edition === 'original-awakening'",
+        "control": {
+          ".write": false
+        },
+        "archives": {
+          ".write": false
+        },
+        "active": {
+          ".write": "auth != null && auth.uid === $uid && auth.token.edition === 'original-awakening' && auth.token.gatewayWriter === true && data.exists() && newData.exists() && root.child('awakeningOriginal').child($uid).child('control').child('epoch').isString() && newData.child('epoch').val() === root.child('awakeningOriginal').child($uid).child('control').child('epoch').val() && data.child('epoch').val() === newData.child('epoch').val() && newData.child('revision').val() === data.child('revision').val() + 1 && newData.child('op').val() !== data.child('op').val()",
+          ".validate": "newData.hasChildren(['epoch','revision','op','hash','payload','savedAt']) && newData.child('savedAt').val() >= now - 60000 && newData.child('payload/epoch').val() === newData.child('epoch').val() && newData.child('payload/owner').val() === $uid",
+          "epoch": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-zA-Z0-9_-]{1,100}$/)"
+          },
+          "revision": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() % 1 === 0"
+          },
+          "op": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-zA-Z0-9_-]{1,128}$/)"
+          },
+          "hash": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9]{64}$/)"
+          },
+          "payload": {
+            ".validate": "newData.hasChildren(['epoch','owner','body'])",
+            "epoch": {
+              ".validate": "newData.isString() && newData.val().matches(/^[a-zA-Z0-9_-]{1,100}$/)"
+            },
+            "owner": {
+              ".validate": "newData.isString() && newData.val() === $uid"
+            },
+            "body": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 2097152"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "savedAt": {
+            ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= now - 60000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "$other": {
+          ".read": false,
+          ".write": false
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,72 @@
+name: New Awakening candidate (synthetic only)
+on:
+  pull_request:
+    paths:
+      - 'src/new-awakening*'
+      - 'lab-assets/**'
+      - 'cloud/awakening-candidate/**'
+      - 'firebase.awakening-candidate.json'
+      - 'tools/build_awakening_lab.py'
+      - 'tests/**'
+      - 'package*.json'
+      - '.github/workflows/awakening-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  domain-and-browser:
+    if: github.head_ref == 'feat/vkach-2-new-awakening' || github.ref == 'refs/heads/feat/vkach-2-new-awakening'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:awakening
+      - name: Journal timestamps across local timezones
+        run: |
+          for zone in UTC Europe/Moscow America/New_York Asia/Kolkata; do
+            TZ="$zone" node tests/new-awakening.mjs
+          done
+      - run: npm run test:awakening-lab
+      - run: node tests/awakening-pwa-sync.mjs
+      - run: node tests/awakening-release-boundary.mjs
+      - name: Confirm no tracked publication changes
+        run: git diff --exit-code -- docs/ src/config.js src/manifest.json src/sw.template.js cloud/database.rules.json firebase.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-awakening-screenshots
+          path: test-results/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+  candidate-emulator:
+    if: github.head_ref == 'feat/vkach-2-new-awakening' || github.ref == 'refs/heads/feat/vkach-2-new-awakening'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm run test:awakening-candidate-rules
+      - run: npm run test:awakening-sync-emulator
+      - name: Install locked Admin SDK for emulator only
+        run: npm ci --prefix cloud/functions
+      - run: npm run test:awakening-sync-admin

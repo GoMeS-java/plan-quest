@@ -1,0 +1,113 @@
+/* Native preview only. Keep the existing castle and gameplay; reduce chrome. */
+#fate-hourglass{visibility:hidden!important;pointer-events:none!important}
+.citadel-shell-header .citadel-shell-status{font-size:11px!important;padding:4px 6px!important}
+.citadel-shell-title{font-size:14px!important;letter-spacing:.02em!important}
+.citadel-shell .citadel-today-panel{padding:4px 8px!important}
+.citadel-today-values{gap:4px!important;font-size:11px!important}
+.citadel-today-values span{padding:3px 5px!important}
+.citadel-shell-dock button{font-size:11px!important;padding:6px 2px!important}
+.citadel-system-dialog .na-panel,.na-panel{padding:4px 0}
+.na-panel .na-group{padding:7px;margin:6px 0;border-radius:8px}
+.na-panel .na-button{min-height:40px;padding:7px 9px;margin:2px;font-size:13px;border-radius:6px}
+.na-panel .na-group .na-full{margin:2px 0;width:100%}
+.na-panel .na-muted{margin:4px 0;line-height:1.35}
+.na-panel h3{font-size:17px;margin:6px 0}
+.na-panel label{margin:6px 0}
+.na-panel .na-self-card{margin:5px 0;padding:8px}
+.na-panel .na-self-metric{padding:6px}.na-panel .na-self-metric strong{font-size:17px}
+.na-panel .na-self-metrics{margin:5px 0;gap:5px}
+.na-nav-more{margin:4px 0;color:#cbb5d6}.na-nav-more summary{padding:8px 0}
+.offline-journal{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#17121e;color:#e8dfeb;box-sizing:border-box;font:15px system-ui;overflow:auto}
+.offline-journal::backdrop{background:#12101a}
+.oj-head{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:#1f1829;z-index:2;border-bottom:1px solid #51425b}
+.oj-head h2{color:#e6cda7;font:21px Georgia;margin:0}.oj-close{width:44px;font-size:24px!important;padding:0!important}
+.offline-journal button{border:1px solid #65566e;background:#292033;color:#e7dce9;border-radius:7px;min-height:44px;font:inherit;padding:9px 13px}
+.oj-tabs{display:flex;padding:8px 16px;gap:6px}.oj-tabs button{flex:1;background:transparent;border-color:transparent}.oj-tabs button[aria-pressed=true]{background:#34283f;border-color:#857096;color:#f0d7b4}
+.oj-page{max-width:680px;margin:auto;padding:6px 16px 24px;box-sizing:border-box}.oj-status:empty{display:none}.oj-status{color:#e5bda3}
+.oj-meta{margin:6px 0 15px;display:grid;gap:5px}.oj-meta strong{font:30px Georgia;color:#e8cba1}.oj-meta time,.oj-entry small{font-size:12px;color:#b8a9c2}
+.offline-journal textarea,.offline-journal input,.offline-journal select{box-sizing:border-box;width:100%;background:#201a28;color:#eee5f2;border:1px solid #51445a;border-radius:7px;font:16px system-ui;padding:12px}
+.offline-journal textarea{min-height:clamp(170px,41dvh,420px);line-height:1.65;resize:vertical;display:block}
+.oj-extra{margin:10px 0;color:#cbbcd4}.oj-extra summary{padding:9px 0;cursor:pointer}.oj-extra input,.oj-extra select{margin:4px 0}
+.oj-save{display:block;width:100%;background:#47344e!important;border-color:#9c7d9e!important;color:#fff4db!important;font-weight:600!important}.oj-subtle{margin-top:12px;background:none!important}
+.oj-list h3{font:17px Georgia;color:#d9bd98;margin:14px 0 7px}.oj-entry{display:grid;gap:5px;text-align:left;width:100%;margin:5px 0}.oj-entry span{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.4;color:#cbbcd2}.oj-entry strong{color:#e5cfad}.oj-empty{color:#b4a5be}
+
+/* No duplicated free-standing flames; background art and ambient light remain. */
+#citadel-home .citadel-sconce,#citadel-home .citadel-light-source{display:none!important}
+
+/* Focused daily plan: single-line rows, softly separated rather than card-on-card. */
+body.citadel-shell-active .citadel-system-dialog:has(.na-panel[data-compact-page]) .citadel-system-content,
+body.citadel-shell-active .citadel-system-dialog:has(.na-body[data-body-page]) .citadel-system-content {
+ padding:8px 12px 18px;scrollbar-gutter:auto
+}
+body.citadel-shell-active .citadel-system-dialog:has(.na-panel[data-compact-page])>header,
+body.citadel-shell-active .citadel-system-dialog:has(.na-body[data-body-page])>header {
+ min-height:46px;padding:3px 9px 3px 13px
+}
+.na-compact-phase{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#d9bd98;font:14px Georgia,serif;margin:0 0 7px}
+.na-panel .na-compact-phase button{font-size:12px;min-height:44px;background:transparent;color:#cbb6d7;box-shadow:none;padding:5px 9px}
+.na-compact-section{margin:0 0 8px;padding:0;min-width:0}
+.na-compact-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:1px 3px;border-bottom:1px solid #55445f}
+.na-panel .na-compact-heading h3{margin:2px 0!important;font-size:14px!important;font-weight:600;letter-spacing:0;color:#dec8a6}
+.na-compact-heading small{font-variant-numeric:tabular-nums;color:#b5a2c2}
+.na-panel button.na-task-row,.na-step-entry>summary{width:100%;display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 5px;margin:0;border:0;border-bottom:1px solid #3c3048;border-radius:0;background:none;color:#eee1ed;text-align:left;box-shadow:none;font-size:14px;font-weight:500;box-sizing:border-box;cursor:pointer}
+.na-panel button.na-task-row[aria-pressed=true]{background:none;color:#c9e2c2;border-color:#3c3048}
+.na-task-label{flex:1;min-width:0}.na-task-value{margin-left:auto;color:#b8a6c5;font-size:12px;font-weight:400;white-space:nowrap;font-variant-numeric:tabular-nums}
+.na-task-mark{flex:none;color:#a89ab6;font-size:19px;width:20px;text-align:center}.na-task-row[aria-pressed=true] .na-task-mark{color:#bce0b1}
+.na-step-entry>summary{list-style:none}.na-step-entry>summary::-webkit-details-marker{display:none}.na-step-entry>summary::after{content:'›';color:#a89ab6;font-size:18px;width:20px;text-align:center}.na-step-entry[open]>summary::after{content:'⌄'}
+.na-inline-entry{display:flex;align-items:end;gap:6px;padding:5px}.na-inline-entry label{flex:1;min-width:0;margin:0!important;font-size:12px}.na-inline-entry button{flex:none}
+.na-compact-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0 2px}.na-compact-links button{margin:0!important;min-height:44px!important;padding:5px!important;font-size:12px!important}
+.na-compact-more,.na-body-links{grid-template-columns:repeat(2,minmax(0,1fr))}
+.na-panel button.na-compact-back{display:block;background:none;border:0;color:#d6b7e5;box-shadow:none;margin:0 0 5px;padding:0 4px;min-height:44px;text-align:left}
+.na-report-list{margin:0 0 14px;padding:0}.na-report-list>div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 4px;border-bottom:1px solid #3c3048}.na-report-list dt{color:#cbbdd1;font-size:13px}.na-report-list dd{margin:0;text-align:right;font-size:15px;color:#f1dfbf;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.na-mass-summary{padding:10px 4px 16px;display:grid;gap:4px}.na-mass-summary>strong{font:32px Georgia,serif;color:#f0d7b4}.na-mass-summary>span,.na-mass-summary>small{font-size:13px;color:#bfb0c9}
+.na-body .na-primary-action{display:block;width:100%;min-height:44px;margin:7px 0!important;background:linear-gradient(#50385b,#35263e);border-color:#9c7d9e;color:#ffe7c2}
+.na-body[data-body-page] .na-self-metrics{display:flex;flex-direction:column;gap:0}.na-body[data-body-page] .na-self-metric{display:flex;justify-content:space-between;align-items:baseline;gap:8px;background:none;border:0;border-bottom:1px solid #3c3048;border-radius:0;padding:7px 2px}.na-body[data-body-page] .na-self-metric strong{font-size:15px}.na-body[data-body-page] .na-self-metric small{display:none}
+.na-compact-ranges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:6px 0}.na-compact-ranges button{margin:0!important}
+#diet details[hidden]{display:none!important}.na-compact-archive{margin:12px 0}
+.na-panel[data-compact-page] .na-status:empty,.na-body .na-status:empty{display:none}
+@media(max-width:350px){.na-task-value{font-size:11px}.na-panel button.na-task-row{font-size:13px}}
+body.citadel-shell-active .citadel-system-dialog .na-panel button.na-task-row{min-height:44px;background:none;border:0;border-bottom:1px solid #3c3048;border-radius:0;box-shadow:none;padding:6px 5px;margin:0;text-align:left;font-size:14px;font-weight:500;letter-spacing:0}
+body.citadel-shell-active .citadel-system-dialog .na-panel button.na-task-row[aria-pressed=true]{color:#c9e2c2;background:none}
+body.citadel-shell-active .citadel-system-dialog .na-panel button.na-compact-back{border:0;background:none;box-shadow:none;padding:0 4px;color:#d6b7e5}
+body.citadel-shell-active .citadel-system-dialog .na-panel .na-compact-links button{font-weight:500;letter-spacing:0}
+.na-body[data-body-page="history"] .na-self-metric{flex-wrap:wrap}
+.na-body[data-body-page="history"] .na-self-metric small{display:block;flex-basis:100%;font-size:11px}
+
+/* Shared disclosure treatment across all secondary screens. */
+body.citadel-shell-active .citadel-system-dialog .na-panel .na-group:not([open]),
+body.citadel-shell-active .citadel-system-dialog .compact-existing:not([open]),
+body.citadel-shell-active .citadel-system-dialog .room-work-card:is(details):not([open]){
+ background:transparent;border:0;border-bottom:1px solid #44354f;border-radius:0;margin:0;padding:0;box-shadow:none
+}
+body.citadel-shell-active .citadel-system-dialog .na-panel .na-group>summary,
+.compact-existing>summary,body.citadel-shell-active .citadel-system-dialog .room-work-card:is(details)>summary{
+ min-height:44px;box-sizing:border-box;padding:12px 5px;color:#cfbadb;font-size:14px;font-weight:500;cursor:pointer
+}
+.compact-existing[open]{margin:5px 0;padding:0 6px 6px;border:1px solid #46384f;border-radius:5px}
+body.citadel-shell-active .citadel-system-dialog .na-panel .na-primary-action{display:block;width:100%;margin:8px 0!important;min-height:44px;background:linear-gradient(#50385b,#35263e);border-color:#9c7d9e;color:#ffe7c2}
+.na-panel[data-compact-section] .na-task-row{min-height:44px}
+.finance-form .finance-extra{flex-basis:100%;width:100%}
+#profile-cores[hidden],#profile-essence[hidden],.profile-stats>div[hidden]{display:none!important}
+#money .compact-existing .goal,#wardrobe .compact-existing .profile-journey{margin:4px 0}
+#food .food-entry{padding:9px;margin:5px 0}#food .food-entry details{margin:4px 0}#food details>summary{min-height:44px;box-sizing:border-box;padding:11px 5px}
+#food .food-nutrients{gap:5px}#food .food-library-search{padding:4px 0}
+.na-adaptive-plan{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #ffffff19}
+.na-adaptive-plan strong{white-space:nowrap;color:#e3cda7;font-variant-numeric:tabular-nums}
+.na-rating{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.na-rating .na-button{min-width:0;padding:10px 4px;white-space:normal;font-size:0.92rem}
+.na-prescription{display:block;color:#e3cda7;font-size:1.35rem;margin:10px 0}
+
+/* Daily walking: flow vertically at every viewport; rating never squeezes the input. */
+.na-panel .na-step-form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:12px 4px;min-width:0}
+.na-panel .na-step-form label{display:grid;gap:4px;min-width:0;margin:0!important;font-size:13px}
+.na-panel .na-step-form input{width:100%;min-width:0;box-sizing:border-box;font-size:16px}
+.na-step-rating-label{font-size:12px;color:#cbbdd1}
+body.citadel-shell-active .citadel-system-dialog .na-step-form .na-rating{width:100%;min-width:0;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0}
+body.citadel-shell-active .citadel-system-dialog .na-step-form .na-rating button{width:100%;min-width:0;margin:0;padding:8px 3px;white-space:nowrap;word-break:normal;overflow-wrap:normal;font-size:clamp(11px,3vw,14px)}
+.na-step-form .na-rating button[aria-pressed=true]{background:#47344e;border-color:#ad8fc0;color:#ffe7c2}
+.na-step-form .na-primary-action{margin:0!important}
+#food .food-day-close{display:grid;gap:5px;margin:10px 0;padding:10px;border:1px solid #6c577d;border-radius:7px;background:#282031}
+#food .food-day-close button,#food .food-import button{width:100%;min-height:44px;margin:0;white-space:normal}
+#food .food-day-close small{color:#c6b6cd;font-size:12px}
+#food .food-import textarea{width:100%;min-height:100px;box-sizing:border-box;font:14px monospace;resize:vertical}
+#food .food-import-preview{white-space:pre-wrap;overflow-wrap:anywhere}

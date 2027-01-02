@@ -154,3 +154,18 @@ const variantB = rememberOldVariant('offline-device-b', 39);
 assert.notEqual(variantA, renamed.id);
 assert.equal(variantA, variantB);
 console.log('Food model: draft conflicts, idempotent meals, portions, history, catalog deduplication, edits, favorites and recipes');
+
+// Confirmed ChatGPT packet: unknown grams/BJU stay unknown, totals remain exact to packet.
+const chatDate='2027-01-02';
+const packet=model.chatPacket(JSON.stringify({date:chatDate,kind:'snack',items:[{name:'Тестовая порция',kcal:300}]}),chatDate);
+model.setComplete(tx,chatDate,true,101);
+assert.equal(model.importChat(tx,packet,102).duplicate,false);
+assert.equal(model.importChat(tx,packet,103).duplicate,true);
+const chat=tx.get('food-meals/'+packet.id);
+assert.equal(chat.items[0].wholePortion,true);
+assert.equal(model.portion(chat.items[0],'kcal'),300);
+assert.equal(model.portion(chat.items[0],'protein'),null);
+assert.equal(tx.get('food-days/'+chatDate).complete,false);
+assert.equal(model.savedMeal(chat),true);
+assert.equal(model.library([chat],[]).length,0);
+assert.throws(()=>model.chatPacket(JSON.stringify({date:'2027-01-01',kind:'snack',items:[{name:'Тест',kcal:300}]}),chatDate));

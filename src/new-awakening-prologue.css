@@ -1,0 +1,83 @@
+#awakening-prologue{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;margin:0;padding:0;border:0;color:#e9e2f6;background:#090710;z-index:10000;overflow:auto}
+#awakening-prologue::backdrop{background:#090710}
+.ap-wrap{box-sizing:border-box;min-height:100%;width:min(100%,850px);margin:auto;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:clamp(12px,4vw,36px);padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}
+.ap-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.ap-head h2{margin:0;color:#dac4f8;font-size:clamp(20px,4vw,32px);font-family:Georgia,serif}.ap-counter{color:#a397b7;white-space:nowrap}
+.ap-stage{height:clamp(220px,48vh,480px);position:relative;overflow:hidden;isolation:isolate;border:1px solid #554366;background:radial-gradient(ellipse at 50% 65%,#33204c 0%,#100c20 38%,#08070d 78%);box-shadow:0 12px 40px #000}
+.ap-floor{position:absolute;inset:58% -35% -100%;background:repeating-linear-gradient(0deg,#301e4e88 0 2px,transparent 2px 22px),repeating-linear-gradient(90deg,#2e204b66 0 2px,transparent 2px 66px);transform:perspective(220px) rotateX(38deg);transform-origin:top;opacity:.7;mask-image:linear-gradient(#000,transparent 75%)}
+.ap-glass{position:absolute;left:48%;top:5%;height:73%;width:4%;border:1px solid #b297e4;opacity:.65;background:linear-gradient(100deg,#d9bcff21,#8559bd77,#e1caed11);box-shadow:0 0 35px #9768d8}
+.ap-actor{position:absolute;bottom:22%;width:clamp(72px,23%,180px);height:auto;transform-origin:50% 90%;filter:drop-shadow(0 6px 6px #000);transition:opacity .7s ease,transform .7s ease;z-index:2}
+.ap-sprite{width:100%;height:auto;display:block;image-rendering:pixelated;background:none;filter:none}
+.ap-hero{left:16%;transform:translateX(0)}.ap-double{right:16%;transform:scaleX(-1);filter:brightness(.46) sepia(.65) hue-rotate(213deg) saturate(2.5) drop-shadow(0 0 4px #b58bea)}
+.ap-blade{position:absolute;left:76%;top:51%;width:9%;height:59%;background:linear-gradient(90deg,#6a597a,#f3e7fb 52%,#76658e 54%);clip-path:polygon(0 0,50% 0,100% 100%,0 100%);transform:rotate(-60deg);transform-origin:top;opacity:0}
+.ap-fragment{position:absolute;left:var(--x);top:var(--y);height:12%;width:6%;opacity:0;transform:rotate(var(--r));clip-path:polygon(0 0,100% 28%,40% 100%);background:linear-gradient(115deg,#c59df955,#65418b99,#d8bbffcc);z-index:1}
+.ap-impact{position:absolute;left:46%;top:46%;width:8%;aspect-ratio:1;border:2px solid #c9abff;transform:rotate(45deg);opacity:0;box-shadow:0 0 20px #c9abff}
+.ap-stage[data-scene=mirror] .ap-double{opacity:.55}.ap-stage[data-scene=challenge] .ap-blade,.ap-stage[data-scene=duel] .ap-blade{opacity:1}.ap-stage[data-scene=duel] .ap-glass{opacity:.15}
+.ap-stage[data-scene=duel] .ap-hero{animation:ap-lunge 2.4s ease-in-out infinite}.ap-stage[data-scene=duel] .ap-double{animation:ap-return 2.4s ease-in-out infinite}.ap-stage[data-scene=duel] .ap-impact{animation:ap-strike 2.4s ease-in-out infinite}
+@keyframes ap-lunge{0%,100%{transform:translateX(0)}40%,56%{transform:translateX(45%) rotate(9deg)}}@keyframes ap-return{0%,100%{transform:scaleX(-1)}40%,56%{transform:translateX(-45%) scaleX(-1) rotate(9deg)}}@keyframes ap-strike{0%,35%,60%,100%{opacity:0}43%,53%{opacity:.8}}
+.ap-stage[data-scene=fracture] .ap-fragment,.ap-stage[data-scene=fall] .ap-fragment{opacity:.8;animation:ap-drift 5s ease-in-out infinite alternate}.ap-stage[data-scene=fracture] .ap-glass,.ap-stage[data-scene=fall] .ap-glass{opacity:0}.ap-stage[data-scene=fracture] .ap-double{opacity:.22;transform:translate(12%,-10%) scaleX(-1)}
+@keyframes ap-drift{to{transform:translate(15px,-24px) rotate(calc(var(--r) + 35deg));opacity:.3}}
+.ap-stage[data-scene=fall] .ap-hero{transform:translateY(35%) rotate(-22deg);opacity:.5}.ap-stage[data-scene=fall] .ap-double{opacity:0}.ap-stage[data-scene=fall] .ap-floor{opacity:.15}
+.ap-stage[data-scene=awake]{background:var(--moment-room) center/100% 100% no-repeat}.ap-stage[data-scene=awake] .ap-double,.ap-stage[data-scene=awake] .ap-floor,.ap-stage[data-scene=awake] .ap-glass{opacity:0}.ap-stage[data-scene=awake] .ap-hero{left:39%;bottom:16%;transform:rotate(-12deg) translateY(10%)}
+.ap-caption{min-height:104px;background:#13101d;border-left:3px solid #8765b5;padding:12px 14px;box-sizing:border-box}.ap-caption strong{color:#c4a4ef;font-size:.92em}.ap-caption p{color:#eee8fa;font-size:clamp(14px,2.1vw,18px);line-height:1.55;margin:6px 0 0}
+.ap-progress{height:5px;width:100%;accent-color:#b38bdc}.ap-controls{display:flex;flex-wrap:wrap;gap:8px}.ap-controls button{flex:1;min-height:44px;background:#221a31;color:#f0e5ff;border:1px solid #695282;border-radius:4px;padding:8px 10px}.ap-controls button:focus-visible{outline:2px solid #e6c6ff;outline-offset:2px}
+.ap-stage[data-paused=true] *{animation-play-state:paused!important}.ap-stage[data-motion=reduced] *{animation:none!important;transition:none!important}
+@media(max-height:500px) and (orientation:landscape){.ap-wrap{padding:10px;gap:6px}.ap-stage{height:34vh;min-height:130px}.ap-caption{min-height:60px;padding:8px}.ap-caption p{font-size:13px}}
+
+.ap-reflection{position:absolute;top:93%;left:0;width:100%;height:auto;transform:scaleY(-1) scaleX(.97);transform-origin:center 50%;image-rendering:pixelated;opacity:.24;mask-image:linear-gradient(transparent 8%,#000 85%);pointer-events:none}.ap-stage[data-scene=awake] .ap-reflection,.ap-stage[data-scene=fall] .ap-reflection{opacity:0}
+/* Short moments reuse the exact avatar and original room/tree art. */
+.ap-room-art,.ap-moment-prop{display:none;position:absolute;pointer-events:none}
+.ap-stage[data-scene^="moment-"]:not([data-scene=moment-rank]):not([data-scene=moment-reconcile]) .ap-room-art{display:block;inset:0;background:var(--moment-room) center/100% 100% no-repeat;z-index:0;filter:brightness(.75);animation:moment-pan 10s ease-out both}
+.ap-stage[data-scene^="moment-"]:not([data-scene=moment-rank]):not([data-scene=moment-reconcile]) :is(.ap-glass,.ap-floor,.ap-double,.ap-reflection){display:none}
+.ap-stage[data-scene^="moment-"]:not([data-scene=moment-rank]):not([data-scene=moment-reconcile]) .ap-hero{left:32%;bottom:7%;width:clamp(65px,20%,150px);animation:moment-step 3s ease-in-out both}
+.ap-stage[data-scene=moment-build] .ap-hero,.ap-stage[data-scene=moment-train] .ap-hero{animation:moment-work 1.1s ease-in-out infinite}
+.ap-stage[data-scene=moment-build] .ap-room-art{filter:brightness(.48) saturate(.62)}.ap-stage[data-scene=moment-restored] .ap-room-art{filter:brightness(1.05) saturate(1.12)}
+.ap-stage[data-scene=moment-restored] .ap-moment-prop{display:block;inset:0;background:radial-gradient(ellipse at 50% 35%,#ffd48645,transparent 65%);animation:moment-light 2s ease-in-out both}
+.ap-stage:is([data-scene=moment-tree],[data-scene=moment-tree-lit]) .ap-room-art{background:radial-gradient(ellipse,#44305d55,#090710);filter:brightness(.65)}.ap-stage[data-scene=moment-tree-lit] .ap-room-art{filter:brightness(1.35) drop-shadow(0 0 14px #b18ae9)}
+.ap-stage:is([data-scene=moment-tree],[data-scene=moment-tree-lit]) .ap-hero{left:8%;width:18%}.ap-stage[data-scene=moment-tree-lit] .ap-fragment{opacity:.55;animation:ap-drift 4s ease-in-out infinite alternate}
+.ap-stage:is([data-scene=moment-quiet],[data-scene=moment-rank],[data-scene=moment-reconcile]) .ap-moment-prop{display:block;inset:13% 25%;border-radius:50%;background:radial-gradient(ellipse,#9a71d73e,transparent 70%);animation:moment-light 3s ease-in-out infinite alternate}
+.ap-stage[data-scene=moment-rank] .ap-double{opacity:.68}.ap-stage[data-scene=moment-reconcile] .ap-double{filter:brightness(.75) sepia(.35) hue-rotate(213deg) saturate(1.5);opacity:.85}
+@keyframes moment-pan{from{transform:scale(1.10)}to{transform:scale(1)}}@keyframes moment-step{from{transform:translateX(-22%) translateY(3%)}to{transform:translateX(0)}}@keyframes moment-work{50%{transform:rotate(8deg) translateY(-4%)}}@keyframes moment-tool{50%{transform:rotate(18deg) translateY(-16%)}}@keyframes moment-door{0%,20%{transform:perspective(300px) rotateY(0)}100%{transform:perspective(300px) rotateY(-100deg);opacity:.12}}@keyframes moment-light{from{opacity:.25}to{opacity:1}}
+.ap-micro{position:fixed;inset:auto 12px max(16px,env(safe-area-inset-bottom)) auto;margin:0;width:min(280px,calc(100vw - 24px));box-sizing:border-box;padding:9px 10px;display:grid;grid-template-columns:52px 1fr 30px;align-items:center;gap:8px;color:#eee3fc;background:#171121f5;border:1px solid #9375b5;border-radius:6px;box-shadow:0 6px 24px #000b;z-index:10001;animation:micro-appear .2s ease-out}
+.ap-micro canvas{width:44px;height:auto;image-rendering:pixelated;animation:moment-work 1.3s ease-in-out infinite}.ap-micro strong{display:block;font-size:12px;color:#e2c4fa}.ap-micro p{margin:2px 0;font-size:11px;line-height:1.35}.ap-micro button{border:0;background:transparent;color:#e1c4ef;min-width:30px;min-height:36px;font-size:20px;cursor:pointer}
+@keyframes micro-appear{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.ap-micro,.ap-micro canvas{animation:none}}
+
+.ap-stage[data-scene=moment-rank] .ap-double{filter:brightness(var(--twin-bright,.55)) sepia(.65) hue-rotate(213deg) saturate(2.5) drop-shadow(0 0 4px #b58bea)}
+.ap-stage[data-scene=moment-tree-lit] .ap-room-art{filter:brightness(1.35) drop-shadow(0 0 14px var(--branch-glow,#b18ae9))}
+.ap-micro[data-pose=quiet] canvas{animation:moment-light 2s ease-in-out infinite alternate}.ap-micro[data-pose=walk] canvas{animation:micro-walk .75s ease-in-out infinite}.ap-micro[data-pose=write] canvas{animation:micro-write 1.4s ease-in-out infinite}
+@keyframes micro-walk{50%{transform:translateX(5px) translateY(-2px)}}@keyframes micro-write{50%{transform:rotate(3deg)}}
+@media(prefers-reduced-motion:reduce){.ap-micro[data-pose] canvas{animation:none}}
+
+.ap-stage[data-scene^="moment-"]:not([data-scene=moment-rank]):not([data-scene=moment-reconcile]) .ap-room-art{background:var(--moment-room) center/100% 100% no-repeat}
+.ap-stage:is([data-scene=moment-tree],[data-scene=moment-tree-lit]) .ap-room-art{background:radial-gradient(ellipse,#44305d55,#090710)}
+@keyframes moment-hammer{0%,100%{transform:rotate(-30deg)}55%{transform:rotate(70deg)}}
+
+/* Shot choreography driven by elapsed playback time, including pause/skip. */
+.ap-stage[data-directed=true] .ap-shot-light{position:absolute;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at 50% 32%,#ffdba344,transparent 64%);opacity:var(--shot-light,0)}
+.ap-stage[data-directed=true] .ap-dust{position:absolute;left:55%;top:63%;width:0;height:0;z-index:4;pointer-events:none;opacity:var(--shot-sparks,0)}
+.ap-dust .ap-mote{position:absolute;left:0;top:0;width:4px;height:4px;background:#ffdea4;box-shadow:0 0 7px #dca35b;transform:translate(calc(var(--dx) * (1 - var(--shot-sparks,0))),calc(var(--dy) * (1 - var(--shot-sparks,0))));border-radius:1px}
+.ap-stage[data-directed=true]:is([data-scene=mirror],[data-scene=challenge],[data-scene=duel],[data-scene=fracture],[data-scene=fall],[data-scene=awake],[data-scene=moment-build],[data-scene=moment-restored],[data-scene=moment-door],[data-scene=moment-reconcile],[data-scene=moment-quiet]) .ap-hero{animation:none;transition:none;transform:translate(calc(var(--shot-hx,0)*1%),calc(var(--shot-hy,0)*1%)) rotate(calc(var(--shot-ha,0)*1deg));opacity:var(--shot-body,1)}
+.ap-stage[data-directed=true]:is([data-scene=mirror],[data-scene=challenge],[data-scene=duel],[data-scene=fracture],[data-scene=moment-reconcile]) .ap-double{animation:none;transition:none;transform:translate(calc(var(--shot-tx,0)*1%),calc(var(--shot-ty,0)*1%)) scaleX(-1) rotate(calc(var(--shot-ta,0)*1deg))}
+.ap-stage[data-directed=true]:is([data-scene=challenge],[data-scene=duel]) .ap-hero .ap-blade{transform:rotate(calc(var(--shot-blade,-60)*1deg))}
+.ap-stage[data-directed=true]:is([data-scene=challenge],[data-scene=duel]) .ap-double .ap-blade{transform:rotate(calc(var(--shot-tblade,-60)*1deg))}
+.ap-stage[data-directed=true][data-scene=duel] .ap-impact{animation:none;opacity:var(--shot-impact,0)}
+.ap-stage[data-directed=true][data-scene=duel] .ap-dust{left:50%;top:52%}
+.ap-stage[data-directed=true]:is([data-scene=fracture],[data-scene=fall]) .ap-fragment{animation:none;transform:translate(calc((var(--shot-scatter,0) - .5)*36px),calc(var(--shot-scatter,0)*-42px)) rotate(calc(var(--r) + var(--shot-scatter,0)*75deg));opacity:calc(.75 - var(--shot-scatter,0)*.45)}
+.ap-stage[data-directed=true]:is([data-scene=moment-build],[data-scene=moment-restored]) .ap-room-art{animation:none;transform:scale(var(--shot-camera,1))}
+.ap-stage[data-directed=true][data-scene=moment-restored] .ap-moment-prop{animation:none;opacity:var(--shot-light,0)}
+.ap-controls button[aria-pressed=true]{border-color:#bca2dd;color:#f5e5ff}
+@media(prefers-reduced-motion:reduce){.ap-stage[data-directed=true] .ap-dust,.ap-stage[data-directed=true] .ap-shot-light{display:none}}
+
+/* Canonical pixel room artwork has a 480×320 scene plane; use the same proportions. */
+.ap-stage[data-room]:not([data-room=""]):not([data-scene=moment-tree]):not([data-scene=moment-tree-lit]){height:auto;aspect-ratio:3/2;min-height:0}
+.ap-stage[data-room]:not([data-room=""]) .ap-room-art{filter:none;image-rendering:pixelated}
+.ap-stage[data-room]:not([data-room=""]) .ap-hero{bottom:4%;width:19%}
+.ap-stage[data-scene=awake]{image-rendering:pixelated}
+.ap-stage[data-scene=awake] .ap-hero{bottom:6%}
+.ap-stage .ap-moment-prop[data-item]{display:flex;align-items:center;justify-content:center;position:absolute;inset:auto 12% 25% auto;width:22%;height:45%;background:none;border:0;box-shadow:none;transform:none;animation:none;z-index:3;filter:drop-shadow(0 2px 4px #000)}
+.ap-item-art.shelter-icon{width:100%;height:auto;max-height:100%;image-rendering:pixelated}
+.ap-item-landscape{width:100%;height:auto;image-rendering:pixelated}
+.ap-stage .ap-room-art>.destiny-world-art{width:100%;height:100%;min-height:0;pointer-events:none}
+
+.ap-reward{margin-top:10px;padding:10px 12px;background:#282135;border:1px solid #aa8f5d;border-radius:4px;color:#f0d7a7;overflow-wrap:anywhere}
+.ap-reward[hidden]{display:none}.ap-reward strong{display:block;color:#e8c995;margin-bottom:4px}.ap-reward-line{font-size:.92em;line-height:1.35;padding:3px 0}

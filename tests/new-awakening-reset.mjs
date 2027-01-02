@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import '../src/new-awakening-reset.js';
+const R=globalThis.VkachAwakeningReset;
+const original={edition:'original',owner:'fixture-owner',epoch:'old',revision:4,docs:{'days/fixture':{d:{done:true},u:1},'journal/fixture':{d:{body:'synthetic'},u:2}}};
+const initialDocs={'cfg/history':{d:{epoch:'new'},u:5}};
+const saved=await R.archive(original);const restored=await R.verify(JSON.parse(JSON.stringify(saved)));assert.deepEqual(restored,original);
+await assert.rejects(R.propose(original,saved,{newEpoch:'new',initialDocs}));
+await assert.rejects(R.propose({...original,revision:5},saved,{newEpoch:'new',initialDocs,confirmed:true}));
+const changed=structuredClone(saved);changed.content.docs['journal/fixture'].d.body='tampered';await assert.rejects(R.verify(changed));
+await assert.rejects(R.archive({...original,edition:'personal'}));
+const next=await R.propose(original,saved,{newEpoch:'new',initialDocs,confirmed:true});assert.deepEqual(next.docs,initialDocs);assert.equal(next.revision,5);assert.equal(original.epoch,'old');
+assert(!R.accepts(next,{...original,revision:9999}));assert(!R.accepts(next,{...next,owner:'stranger'}));assert(!R.accepts(next,{...next,revision:3}));assert(R.accepts(next,next));assert.deepEqual(await R.verify(saved),original);
+assert(!R.accepts(next,{...next,docs:{}}));const vault={active:original,archives:{}};const rotated=await R.rotate(vault,saved,{newEpoch:'new',initialDocs,confirmed:true});assert.deepEqual(rotated.active,next);assert.deepEqual(rotated.archives.old,saved);assert.deepEqual(vault.archives,{});assert(!R.accepts(rotated.active,original));const inspection=await R.restoreToSandbox(rotated,'old','fixture-owner');assert(inspection.readOnly);assert.deepEqual(inspection.docs,original.docs);await assert.rejects(R.restoreToSandbox(rotated,'old','stranger'));await assert.rejects(R.rotate(rotated,await R.archive(next),{newEpoch:'old',initialDocs,confirmed:true}));await assert.rejects(R.rotate(vault,saved,{newEpoch:'new',initialDocs,confirmed:false}));
+console.log('PASS synthetic reset proposal, copy roundtrip, checksum, confirmation, race and generation guard (not wired to live cloud)');
